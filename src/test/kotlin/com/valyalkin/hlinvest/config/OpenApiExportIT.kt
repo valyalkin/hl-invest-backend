@@ -1,0 +1,151 @@
+package com.valyalkin.hlinvest.config
+
+import com.valyalkin.hlinvest.support.AbstractIntegrationTest
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * Exports the running document to contracts/api.yaml (the file the frontend generates its types
+ * from) and asserts it matches the design contract specs/001-platform-foundation/contracts/openapi.yaml
+ * in paths, outcomes and schemas. The docs need a token (research R-006), so every call sends one.
+ */
+class OpenApiExportIT : AbstractIntegrationTest() {
+    private fun document(): Map<String, Any> {
+        var document = emptyMap<String, Any>()
+        getJson(alice, "/api/v3/api-docs")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$")
+            .value<Map<String, Any>> { document = it }
+        return document
+    }
+
+    @Test
+    fun `the document is exported to contracts api yaml`() {
+        val yaml =
+            getJson(alice, "/api/v3/api-docs.yaml")
+                .expectStatus()
+                .isOk()
+                .expectBody(String::class.java)
+                .returnResult()
+                .responseBody
+
+        requireNotNull(yaml) { "the OpenAPI document was empty" }
+        val target = Path.of("contracts", "api.yaml")
+        Files.createDirectories(target.parent)
+        Files.writeString(target, yaml)
+
+        assertThat(yaml).contains("openapi: 3.1.0", "title: HL Invest API", "/api/v1/users/me", "/api/v1/jobs")
+    }
+
+    @Test
+    fun `every operation documents exactly its outcomes and nothing else is published`() {
+        @Suppress("UNCHECKED_CAST")
+        val paths = document().getValue("paths") as Map<String, Map<String, Map<String, Any>>>
+
+        assertThat(paths.keys).containsExactlyInAnyOrder(*OPERATIONS.keys.map { it.split(' ')[1] }.toTypedArray())
+        OPERATIONS.forEach { (key, expected) ->
+            val (method, path) = key.split(' ')
+            val operation = paths.getValue(path).getValue(method)
+            assertThat(operation["operationId"]).describedAs(key).isEqualTo(expected.first)
+
+            @Suppress("UNCHECKED_CAST")
+            val codes = (operation["responses"] as Map<String, Any>).keys.map(String::toInt)
+            assertThat(codes).describedAs(key).containsExactlyInAnyOrderElementsOf(expected.second)
+        }
+    }
+
+    @Test
+    fun `the users operation and the UserProfile schema match the contract`() {
+        val operation = "$.paths['/api/v1/users/me'].put"
+        getJson(alice, "/api/v3/api-docs")
+            .expectBody()
+            .jsonPath("$operation.responses.201.headers.Location")
+            .exists()
+            .jsonPath("$operation.parameters")
+            .doesNotExist()
+            .jsonPath("$operation.requestBody")
+            .doesNotExist()
+            .jsonPath("$.components.schemas.UserProfile.required")
+            .value<List<String>> {
+                assertThat(it).containsExactlyInAnyOrder(
+                    "id",
+                    "displayName",
+                    "email",
+                    "avatarUrl",
+                    "baseCurrency",
+                    "firstSeenAt",
+                    "lastSeenAt",
+                )
+            }.jsonPath("$.components.schemas.UserProfile.properties.auth0Subject")
+            .doesNotExist()
+            .jsonPath("$.components.schemas.BaseCurrency.enum")
+            .value<List<String>> { assertThat(it).containsExactly("USD", "CAD") }
+            .jsonPath("$.components.examples.ProfileFirstVisit.value.baseCurrency")
+            .isEqualTo("USD")
+            .jsonPath("$.components.schemas.Problem.properties.traceId")
+            .exists()
+            .jsonPath("$.components.securitySchemes.bearerAuth.scheme")
+            .isEqualTo("bearer")
+            .jsonPath("$.components.schemas.ProblemDetail")
+            .doesNotExist()
+    }
+
+    @Test
+    fun `the jobs operations and schemas match the contract`() {
+        val runs = "$.paths['/api/v1/jobs/{jobId}/runs'].get"
+        getJson(alice, "/api/v3/api-docs")
+            .expectBody()
+            .jsonPath("$runs.parameters[?(@.name == 'jobId')].schema.format")
+            .isEqualTo("uuid")
+            .jsonPath("$.paths['/api/v1/jobs'].get.parameters[?(@.name == 'size')].schema.maximum")
+            .isEqualTo(50)
+            .jsonPath("$runs.parameters[?(@.name == 'size')].schema.maximum")
+            .isEqualTo(20)
+            .jsonPath("$.components.schemas.JobStatus.required")
+            .value<List<String>> {
+                assertThat(it).containsExactlyInAnyOrder(
+                    "id",
+                    "name",
+                    "displayName",
+                    "staleAfter",
+                    "stale",
+                    "latestRun",
+                    "lastSuccessfulRun",
+                )
+            }.jsonPath("$.components.schemas.JobRun.required.length()")
+            .isEqualTo(8)
+            .jsonPath("$.components.schemas.RunCounts.required.length()")
+            .isEqualTo(3)
+            .jsonPath("$.components.schemas.PageMetadata.required.length()")
+            .isEqualTo(4)
+            .jsonPath("$.components.schemas.JobStatusPage.required.length()")
+            .isEqualTo(2)
+            .jsonPath("$.components.schemas.JobRunPage.required.length()")
+            .isEqualTo(2)
+            .jsonPath("$.components.schemas.JobRunStatus.enum")
+            .value<List<String>> { assertThat(it).containsExactly("RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT") }
+            .jsonPath("$.components.examples.JobsHealthy.value.items[0].id")
+            .isEqualTo("3f6c1a9e-2b47-4d8a-9e15-7c0b2d4f6a18")
+            .jsonPath("$.components.examples.HeartbeatRuns")
+            .exists()
+            .jsonPath("$.components.responses.NotFound.content['application/problem+json'].example.details.resource")
+            .isEqualTo("job")
+            .jsonPath("$.components.responses.BadRequest")
+            .exists()
+    }
+
+    private companion object {
+        val OPERATIONS =
+            mapOf(
+                "put /api/v1/users/me" to ("ensureMyProfile" to listOf(200, 201, 401, 500, 503)),
+                "get /api/v1/jobs" to ("listJobs" to listOf(200, 400, 401, 500, 503)),
+                "get /api/v1/jobs/{jobId}/runs" to ("listJobRuns" to listOf(200, 400, 401, 404, 500, 503)),
+                "get /healthz" to ("liveness" to listOf(200)),
+                "get /readyz" to ("readiness" to listOf(200, 503)),
+            )
+    }
+}
