@@ -133,6 +133,34 @@ examples:
         size: 20
         totalElements: 2
         totalPages: 1
+  CompanyPageApple:
+    value:
+      items:
+      - id: 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+        cik: 320193
+        name: Apple Inc.
+        listings:
+        - exchange: XNAS
+          ticker: AAPL
+        sector: Electronic Computers
+        scorecardModel: GENERAL
+        cyclical: false
+        publicFloat:
+          amount: '2628553000000.00'
+          currency: USD
+        publicFloatAsOf: '2025-03-31'
+        publicFloatSource: EDGAR
+        sizeUnknown: false
+        sizeBuffer: false
+        yearsAvailable: 17
+        status: ACTIVE
+        inactiveReason: null
+        inactiveSince: null
+      page:
+        number: 0
+        size: 50
+        totalElements: 1
+        totalPages: 1
 responses:
   BadRequest:
     description: An invalid query parameter (for example `size` above its cap or a negative `page`)
@@ -201,3 +229,29 @@ schemas:
     - SUCCEEDED
     - FAILED
     - TIMED_OUT
+  ExchangeMic:
+    type: string
+    enum:
+    - XNYS
+    - XNAS
+    description: ISO 10383 market identifier code
+  ScorecardModel:
+    type: string
+    enum:
+    - GENERAL
+    - BANK
+    - INSURANCE
+    - REIT
+  CompanyStatus:
+    type: string
+    enum:
+    - ACTIVE
+    - INACTIVE
+  InactiveReason:
+    type: string
+    enum:
+    - NOT_LISTED
+    - BELOW_SIZE_THRESHOLD
+    - NOT_A_10K_FILER
+    - NO_RECENT_ANNUAL_REPORT
+    - EXCLUDED_TYPE

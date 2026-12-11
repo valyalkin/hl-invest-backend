@@ -35,6 +35,9 @@ class OpenApiConfig {
                         .name(TAG_JOBS)
                         .description("Scheduled worker jobs and their runs (shared system data, read-only to users)"),
                     Tag()
+                        .name(TAG_COMPANIES)
+                        .description("The US company universe (shared data, read-only to users)"),
+                    Tag()
                         .name(TAG_OPERATIONS)
                         .description("Unversioned probes for the platform (not routed through the ingress)"),
                 ),
@@ -65,15 +68,42 @@ class OpenApiConfig {
 
     companion object {
         private val FULLY_REQUIRED_SCHEMAS =
-            setOf("UserProfile", "JobStatus", "JobRun", "RunCounts", "PageMetadata", "JobStatusPage", "JobRunPage")
+            setOf(
+                "UserProfile",
+                "JobStatus",
+                "JobRun",
+                "RunCounts",
+                "PageMetadata",
+                "JobStatusPage",
+                "JobRunPage",
+                "Money",
+                "Security",
+                "CompanySummary",
+                "CompanySummaryPage",
+            )
 
-        /** Added by 002 as optional (contracts/openapi.yaml of 002-us-universe-fundamentals). */
-        private val OPTIONAL_PROPERTIES = mapOf("JobRun" to setOf("ruleSetVersion"))
+        /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
+        private val OPTIONAL_PROPERTIES =
+            mapOf(
+                "JobRun" to setOf("ruleSetVersion"),
+                "CompanySummary" to
+                    setOf(
+                        "sector",
+                        "publicFloat",
+                        "publicFloatAsOf",
+                        "publicFloatSource",
+                        "sizeBuffer",
+                        "yearsAvailable",
+                        "inactiveReason",
+                        "inactiveSince",
+                    ),
+            )
 
         const val BEARER_SCHEME = "bearerAuth"
         const val TAG_USERS = "Users"
         const val TAG_OPERATIONS = "Operations"
         const val TAG_JOBS = "Jobs"
+        const val TAG_COMPANIES = "Companies"
         const val PROBLEM_SCHEMA = "Problem"
         const val FIELD_VIOLATION_SCHEMA = "FieldViolation"
         const val HEALTH_SCHEMA = "HealthStatus"

@@ -138,12 +138,61 @@ class OpenApiExportIT : AbstractIntegrationTest() {
             .exists()
     }
 
+    @Test
+    fun `the companies operation and schemas match the 002 contract`() {
+        val list = "$.paths['/api/v1/companies'].get"
+        getJson(alice, "/api/v3/api-docs")
+            .expectBody()
+            .jsonPath("$list.parameters[*].name")
+            .value<List<String>> {
+                assertThat(it).containsExactly(
+                    "q",
+                    "exchange",
+                    "scorecardModel",
+                    "cyclical",
+                    "status",
+                    "sort",
+                    "page",
+                    "size",
+                )
+            }.jsonPath("$list.parameters[?(@.name == 'size')].schema.maximum")
+            .isEqualTo(100)
+            .jsonPath("$list.parameters[?(@.name == 'size')].schema.default")
+            .isEqualTo(50)
+            .jsonPath("$list.parameters[?(@.name == 'q')].schema.maxLength")
+            .isEqualTo(64)
+            .jsonPath("$list.parameters[?(@.name == 'sort')].schema.enum[*]")
+            .value<List<String>> {
+                assertThat(it).containsExactly("name,asc", "name,desc", "publicFloat,desc", "publicFloat,asc")
+            }.jsonPath("$.components.schemas.CompanySummary.required")
+            .value<List<String>> {
+                assertThat(it).containsExactlyInAnyOrder(
+                    "id",
+                    "cik",
+                    "name",
+                    "listings",
+                    "scorecardModel",
+                    "cyclical",
+                    "status",
+                    "sizeUnknown",
+                )
+            }.jsonPath("$.components.schemas.Money.properties.amount.type")
+            .isEqualTo("string")
+            .jsonPath("$.components.schemas.ScorecardModel.enum")
+            .value<List<String>> { assertThat(it).containsExactly("GENERAL", "BANK", "INSURANCE", "REIT") }
+            .jsonPath("$.components.schemas.InactiveReason.enum.length()")
+            .isEqualTo(5)
+            .jsonPath("$.components.examples.CompanyPageApple.value.items[0].cik")
+            .isEqualTo(320193)
+    }
+
     private companion object {
         val OPERATIONS =
             mapOf(
                 "put /api/v1/users/me" to ("ensureMyProfile" to listOf(200, 201, 401, 500, 503)),
                 "get /api/v1/jobs" to ("listJobs" to listOf(200, 400, 401, 500, 503)),
                 "get /api/v1/jobs/{jobId}/runs" to ("listJobRuns" to listOf(200, 400, 401, 404, 500, 503)),
+                "get /api/v1/companies" to ("listCompanies" to listOf(200, 400, 401, 500, 503)),
                 "get /healthz" to ("liveness" to listOf(200)),
                 "get /readyz" to ("readiness" to listOf(200, 503)),
             )

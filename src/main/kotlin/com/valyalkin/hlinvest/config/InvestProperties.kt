@@ -2,8 +2,10 @@ package com.valyalkin.hlinvest.config
 
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Positive
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.validation.annotation.Validated
+import java.math.BigDecimal
 
 /**
  * Typed, validated configuration. A missing or blank value fails startup naming the property:
@@ -15,7 +17,16 @@ import org.springframework.validation.annotation.Validated
 @ConfigurationProperties(prefix = "invest")
 data class InvestProperties(
     @field:Valid val auth: Auth,
+    @field:Valid val universe: Universe = Universe(),
 ) {
+    data class Universe(
+        /**
+         * The worker's admission threshold (`size_threshold_usd` in universe-rules.yaml). An active
+         * company below it is shown as kept by the retain rule (`sizeBuffer`, research R-103).
+         */
+        @field:Positive val admissionThresholdUsd: BigDecimal = BigDecimal("2000000000"),
+    )
+
     data class Auth(
         /** Expected `iss`, with Auth0's trailing slash. */
         @field:NotBlank val issuer: String = "",
