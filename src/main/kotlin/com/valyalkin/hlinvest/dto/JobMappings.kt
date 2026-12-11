@@ -14,6 +14,7 @@ fun JobRun.toResponse(): JobRunResponse =
         counts = RunCountsResponse(counts.fetched, counts.rejected, counts.written),
         failureReason = failureReason,
         workerVersion = workerVersion,
+        ruleSetVersion = ruleSetVersion,
     )
 
 fun JobStatus.toResponse(): JobStatusResponse =

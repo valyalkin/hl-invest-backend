@@ -24,6 +24,8 @@ data class JobRun(
     val counts: RunCounts,
     val failureReason: String?,
     val workerVersion: String,
+    /** Rule file versions the run used (`universe-rules@1.0.0`); null for jobs without rules. */
+    val ruleSetVersion: String? = null,
 ) {
     /** Start to finish; null while the run has not finished. */
     val duration: Duration? get() = finishedAt?.let { Duration.between(startedAt, it) }

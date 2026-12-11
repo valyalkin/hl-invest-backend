@@ -18,40 +18,9 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
 
     @Test
     fun `the 002 tables exist with their columns`() {
-        assertThat(columnsOf("companies")).containsExactlyInAnyOrder(
-            "id", "cik", "name", "former_names", "country", "reporting_standard", "sic_code",
-            "sic_description", "scorecard_model", "cyclical", "fiscal_year_end", "public_float",
-            "public_float_as_of", "public_float_source", "status", "inactive_reason", "inactive_since",
-            "size_unknown", "below_retain_count", "first_seen_at", "last_evaluated_at",
-            "universe_rules_version", "latest_annual_accession", "facts_loaded_accession",
-            "facts_loaded_rules_version", "facts_loaded_at",
-        )
-        assertThat(columnsOf("listings")).containsExactlyInAnyOrder(
-            "id", "company_id", "exchange_mic", "ticker", "currency", "is_primary", "sec_order",
-            "listed_from", "delisted_on",
-        )
-        assertThat(columnsOf("listing_ticker_history"))
-            .containsExactlyInAnyOrder("listing_id", "ticker", "valid_from", "valid_to")
-        assertThat(columnsOf("fact_definitions")).containsExactlyInAnyOrder(
-            "key", "name", "statement_group", "sort_order", "short_meaning", "explanation", "feeds",
-            "scorecards", "unit_kind", "is_optional",
-        )
-        assertThat(columnsOf("filings"))
-            .containsExactlyInAnyOrder("accession_number", "company_id", "form", "filed_on", "period_end", "source")
-        assertThat(columnsOf("financial_facts")).containsExactlyInAnyOrder(
-            "id", "company_id", "fact_key", "period_kind", "fiscal_year", "period_start", "period_end",
-            "value", "unit", "currency", "concept", "is_fallback", "derived_from", "accession_number",
-            "filed_on", "source", "retrieved_at", "rules_version", "change_kind",
-        )
-        assertThat(columnsOf("fact_gaps")).containsExactlyInAnyOrder(
-            "company_id", "fact_key", "fiscal_year", "reason", "check_name", "raw_value", "raw_unit",
-            "accession_number", "rules_version",
-        )
-        assertThat(columnsOf("company_coverage")).containsExactlyInAnyOrder(
-            "company_id", "core_years", "min_core_years", "gaps_not_reported", "gaps_no_mapped_line",
-            "gaps_failed_check", "first_fiscal_year", "last_fiscal_year", "last_fiscal_year_end",
-            "last_annual_filed_on", "fundamentals_stale_after", "rules_version", "computed_at",
-        )
+        TABLE_COLUMNS.forEach { (table, columns) ->
+            assertThat(columnsOf(table)).describedAs(table).containsExactlyInAnyOrderElementsOf(columns)
+        }
     }
 
     @Test
@@ -137,8 +106,14 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
         val optional =
             jdbcTemplate.queryForList("SELECT key FROM fact_definitions WHERE is_optional", String::class.java)
         assertThat(optional).containsExactlyInAnyOrder(
-            "stock_based_compensation", "short_term_borrowings", "goodwill", "intangibles",
-            "goodwill_impairment", "operating_lease_liabilities", "preferred_dividends", "preferred_equity",
+            "stock_based_compensation",
+            "short_term_borrowings",
+            "goodwill",
+            "intangibles",
+            "goodwill_impairment",
+            "operating_lease_liabilities",
+            "preferred_dividends",
+            "preferred_equity",
         )
         assertThat(unitKindOf("diluted_shares")).isEqualTo("SHARES")
         assertThat(unitKindOf("revenue")).isEqualTo("MONEY")
@@ -171,6 +146,19 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
 
         assertThat(count("SELECT count(*) FROM financial_facts")).isEqualTo(1)
         assertThat(count("SELECT count(*) FROM company_coverage")).isEqualTo(1)
+    }
+
+    @Test
+    fun `the shared 002 test dataset satisfies every constraint`() {
+        com.valyalkin.hlinvest.support
+            .FundamentalsFixtures(jdbcTemplate)
+            .seed()
+
+        assertThat(count("SELECT count(*) FROM companies")).isEqualTo(5)
+        assertThat(count("SELECT count(*) FROM financial_facts WHERE change_kind = 'RESTATEMENT'")).isEqualTo(1)
+        assertThat(count("SELECT count(*) FROM financial_facts WHERE period_kind = 'TRANSITION'")).isEqualTo(1)
+        assertThat(count("SELECT count(DISTINCT reason) FROM fact_gaps")).isEqualTo(3)
+        assertThat(count("SELECT count(*) FROM company_coverage")).isEqualTo(4)
     }
 
     // ---------------------------------------------------------------------------- bad rows
@@ -336,22 +324,51 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
         }
     }
 
-    @Suppress("CyclomaticComplexMethod")
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     private fun insertBadFact(
         case: String,
         company: UUID,
     ) {
         when (case) {
-            "filing source EODHD" -> insertFiling(company, "0000000001-24-000001", source = "EODHD")
-            "filing source null" -> insertFiling(company, "0000000001-24-000001", source = null)
-            "filing form 10-Q" -> insertFiling(company, "0000000001-24-000001", form = "10-Q")
-            "fact source EODHD" -> insertFact(company, ACCESSION, source = "EODHD")
-            "fact source null" -> insertFact(company, ACCESSION, source = null)
-            "period QUARTER" -> insertFact(company, ACCESSION, periodKind = "QUARTER")
-            "change kind REVISED" -> insertFact(company, ACCESSION, changeKind = "REVISED")
-            "unknown fact key" -> insertFact(company, ACCESSION, factKey = "ebitda")
-            "unknown filing" -> insertFact(company, "0000000009-24-000009")
-            "end before start" -> insertFact(company, ACCESSION, periodStart = "2025-01-01")
+            "filing source EODHD" -> {
+                insertFiling(company, "0000000001-24-000001", source = "EODHD")
+            }
+
+            "filing source null" -> {
+                insertFiling(company, "0000000001-24-000001", source = null)
+            }
+
+            "filing form 10-Q" -> {
+                insertFiling(company, "0000000001-24-000001", form = "10-Q")
+            }
+
+            "fact source EODHD" -> {
+                insertFact(company, ACCESSION, source = "EODHD")
+            }
+
+            "fact source null" -> {
+                insertFact(company, ACCESSION, source = null)
+            }
+
+            "period QUARTER" -> {
+                insertFact(company, ACCESSION, periodKind = "QUARTER")
+            }
+
+            "change kind REVISED" -> {
+                insertFact(company, ACCESSION, changeKind = "REVISED")
+            }
+
+            "unknown fact key" -> {
+                insertFact(company, ACCESSION, factKey = "ebitda")
+            }
+
+            "unknown filing" -> {
+                insertFact(company, "0000000009-24-000009")
+            }
+
+            "end before start" -> {
+                insertFact(company, ACCESSION, periodStart = "2025-01-01")
+            }
 
             "duplicate with start" -> {
                 insertFact(company, ACCESSION, periodStart = "2023-10-01")
@@ -363,9 +380,17 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
                 insertFact(company, ACCESSION, factKey = "cash", periodStart = null, value = "2")
             }
 
-            "gap reason ZERO" -> insertGap(company, reason = "ZERO", checkName = null)
-            "failed check without name" -> insertGap(company, reason = "FAILED_CHECK", checkName = null)
-            "check name without failed check" -> insertGap(company, reason = "NOT_REPORTED", checkName = "MAGNITUDE")
+            "gap reason ZERO" -> {
+                insertGap(company, reason = "ZERO", checkName = null)
+            }
+
+            "failed check without name" -> {
+                insertGap(company, reason = "FAILED_CHECK", checkName = null)
+            }
+
+            "check name without failed check" -> {
+                insertGap(company, reason = "NOT_REPORTED", checkName = "MAGNITUDE")
+            }
 
             "negative gap count" -> {
                 jdbcTemplate.update(
@@ -498,11 +523,12 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
     }
 
     private fun columnsOf(table: String): List<String> =
-        jdbcTemplate.queryForList(
-            "SELECT column_name FROM information_schema.columns WHERE table_name = ?",
-            String::class.java,
-            table,
-        ).filterNotNull()
+        jdbcTemplate
+            .queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = ?",
+                String::class.java,
+                table,
+            ).filterNotNull()
 
     private fun column(
         table: String,
@@ -521,11 +547,12 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
             .filterNotNull()
 
     private fun scorecardsOf(key: String): List<String> =
-        jdbcTemplate.queryForList(
-            "SELECT unnest(scorecards) FROM fact_definitions WHERE key = ?",
-            String::class.java,
-            key,
-        ).filterNotNull()
+        jdbcTemplate
+            .queryForList(
+                "SELECT unnest(scorecards) FROM fact_definitions WHERE key = ?",
+                String::class.java,
+                key,
+            ).filterNotNull()
 
     private fun unitKindOf(key: String): String? =
         jdbcTemplate.queryForObject("SELECT unit_kind FROM fact_definitions WHERE key = ?", String::class.java, key)
@@ -535,26 +562,97 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
     private companion object {
         const val ACCESSION = "0000320193-24-000123"
 
+        /** Columns per table, as in data-model.md. */
+        val TABLE_COLUMNS: Map<String, List<String>> =
+            mapOf(
+                "companies" to
+                    words(
+                        "id cik name former_names country reporting_standard sic_code sic_description " +
+                            "scorecard_model cyclical fiscal_year_end public_float public_float_as_of " +
+                            "public_float_source status inactive_reason inactive_since size_unknown " +
+                            "below_retain_count first_seen_at last_evaluated_at universe_rules_version " +
+                            "latest_annual_accession facts_loaded_accession facts_loaded_rules_version facts_loaded_at",
+                    ),
+                "listings" to
+                    words("id company_id exchange_mic ticker currency is_primary sec_order listed_from delisted_on"),
+                "listing_ticker_history" to words("listing_id ticker valid_from valid_to"),
+                "fact_definitions" to
+                    words(
+                        "key name statement_group sort_order short_meaning explanation feeds scorecards " +
+                            "unit_kind is_optional",
+                    ),
+                "filings" to words("accession_number company_id form filed_on period_end source"),
+                "financial_facts" to
+                    words(
+                        "id company_id fact_key period_kind fiscal_year period_start period_end value unit " +
+                            "currency concept is_fallback derived_from accession_number filed_on source " +
+                            "retrieved_at rules_version change_kind",
+                    ),
+                "fact_gaps" to
+                    words(
+                        "company_id fact_key fiscal_year reason check_name raw_value raw_unit accession_number " +
+                            "rules_version",
+                    ),
+                "company_coverage" to
+                    words(
+                        "company_id core_years min_core_years gaps_not_reported gaps_no_mapped_line " +
+                            "gaps_failed_check first_fiscal_year last_fiscal_year last_fiscal_year_end " +
+                            "last_annual_filed_on fundamentals_stale_after rules_version computed_at",
+                    ),
+            )
+
+        private fun words(text: String): List<String> = text.split(" ")
+
         /** Every key in docs/metrics.md of the spec repository (002). */
         val METRICS_KEYS =
             listOf(
                 // income statement
-                "revenue", "cost_of_revenue", "gross_profit", "sga", "depreciation_amortization",
-                "operating_income", "interest_expense", "pretax_income", "income_tax", "net_income",
-                "preferred_dividends", "goodwill_impairment",
+                "revenue",
+                "cost_of_revenue",
+                "gross_profit",
+                "sga",
+                "depreciation_amortization",
+                "operating_income",
+                "interest_expense",
+                "pretax_income",
+                "income_tax",
+                "net_income",
+                "preferred_dividends",
+                "goodwill_impairment",
                 // balance sheet
-                "total_assets", "current_assets", "current_liabilities", "cash", "receivables", "ppe_net",
-                "goodwill", "intangibles", "total_liabilities", "long_term_debt", "current_debt",
-                "short_term_borrowings", "total_debt", "operating_lease_liabilities", "equity",
-                "preferred_equity", "retained_earnings",
+                "total_assets",
+                "current_assets",
+                "current_liabilities",
+                "cash",
+                "receivables",
+                "ppe_net",
+                "goodwill",
+                "intangibles",
+                "total_liabilities",
+                "long_term_debt",
+                "current_debt",
+                "short_term_borrowings",
+                "total_debt",
+                "operating_lease_liabilities",
+                "equity",
+                "preferred_equity",
+                "retained_earnings",
                 // cash flow
-                "operating_cash_flow", "capex", "share_repurchases", "dividends_paid",
+                "operating_cash_flow",
+                "capex",
+                "share_repurchases",
+                "dividends_paid",
                 "stock_based_compensation",
                 // shares and cover page
-                "diluted_shares", "shares_outstanding", "public_float",
+                "diluted_shares",
+                "shares_outstanding",
+                "public_float",
                 // bank and REIT extras
-                "net_interest_income", "credit_loss_provision", "noninterest_expense",
-                "real_estate_depreciation", "gain_on_property_sales",
+                "net_interest_income",
+                "credit_loss_provision",
+                "noninterest_expense",
+                "real_estate_depreciation",
+                "gain_on_property_sales",
             )
     }
 }

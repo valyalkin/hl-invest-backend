@@ -433,6 +433,14 @@ components:
           type: string
           description: Version (image tag) of the worker that ran the job
           example: 12-a1b2c3d
+        ruleSetVersion:
+          type:
+          - string
+          - "null"
+          description: Rule file version(s) the run used; null for jobs without rule
+            files (heartbeat)
+          example: universe-rules@1.0.0
+          maxLength: 48
       required:
       - counts
       - durationMs

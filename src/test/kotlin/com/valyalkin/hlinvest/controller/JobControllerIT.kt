@@ -3,6 +3,8 @@ package com.valyalkin.hlinvest.controller
 import com.valyalkin.hlinvest.support.AbstractIntegrationTest
 import com.valyalkin.hlinvest.support.JobRunFixtures
 import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.HEARTBEAT_ID
+import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.HEARTBEAT_INDEX
+import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.UNIVERSE_REFRESH_ID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -21,27 +23,27 @@ class JobControllerIT : AbstractIntegrationTest() {
             .isOk()
             .expectBody()
             .jsonPath("$.items.length()")
-            .isEqualTo(1)
-            .jsonPath("$.items[0].id")
+            .isEqualTo(3)
+            .jsonPath("$.items[$HEARTBEAT_INDEX].id")
             .isEqualTo(HEARTBEAT_ID)
-            .jsonPath("$.items[0].name")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].name")
             .isEqualTo("heartbeat")
-            .jsonPath("$.items[0].displayName")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].displayName")
             .isEqualTo("Heartbeat")
-            .jsonPath("$.items[0].staleAfter")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].staleAfter")
             .isEqualTo("PT48H")
-            .jsonPath("$.items[0].stale")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].stale")
             .isEqualTo(false)
-            .jsonPath("$.items[0].latestRun")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun")
             .isEmpty()
-            .jsonPath("$.items[0].lastSuccessfulRun")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].lastSuccessfulRun")
             .isEmpty()
             .jsonPath("$.page.number")
             .isEqualTo(0)
             .jsonPath("$.page.size")
             .isEqualTo(20)
             .jsonPath("$.page.totalElements")
-            .isEqualTo(1)
+            .isEqualTo(3)
             .jsonPath("$.page.totalPages")
             .isEqualTo(1)
     }
@@ -55,22 +57,55 @@ class JobControllerIT : AbstractIntegrationTest() {
             .expectStatus()
             .isOk()
             .expectBody()
-            .jsonPath("$.items[0].latestRun.id")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.id")
             .isEqualTo(failure.toString())
-            .jsonPath("$.items[0].latestRun.status")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.status")
             .isEqualTo("FAILED")
-            .jsonPath("$.items[0].latestRun.failureReason")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.failureReason")
             .isEqualTo("Stopped by the platform")
-            .jsonPath("$.items[0].lastSuccessfulRun.id")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].lastSuccessfulRun.id")
             .isEqualTo(success.toString())
-            .jsonPath("$.items[0].lastSuccessfulRun.durationMs")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].lastSuccessfulRun.durationMs")
             .isEqualTo(812)
-            .jsonPath("$.items[0].lastSuccessfulRun.counts.written")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].lastSuccessfulRun.counts.written")
             .isEqualTo(0)
-            .jsonPath("$.items[0].lastSuccessfulRun.workerVersion")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].lastSuccessfulRun.workerVersion")
             .isEqualTo("12-a1b2c3d")
-            .jsonPath("$.items[0].stale")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].stale")
             .isEqualTo(false)
+    }
+
+    @Test
+    fun `the 002 data jobs are listed and a run shows its rule set version`() {
+        fixtures.insert("SUCCEEDED", now.minus(Duration.ofHours(1)))
+        val run =
+            fixtures.insert(
+                "SUCCEEDED",
+                now.minus(Duration.ofHours(2)),
+                job = "universe-refresh",
+                ruleSetVersion = "universe-rules@1.0.0",
+            )
+
+        getJson(alice, "/api/v1/jobs")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.items[*].name")
+            .isEqualTo(listOf("fundamentals-refresh", "heartbeat", "universe-refresh"))
+            .jsonPath("$.items[0].displayName")
+            .isEqualTo("Fundamentals refresh")
+            .jsonPath("$.items[0].staleAfter")
+            .isEqualTo("PT336H")
+            .jsonPath("$.items[0].latestRun")
+            .isEmpty()
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.ruleSetVersion")
+            .isEmpty()
+            .jsonPath("$.items[2].id")
+            .isEqualTo(UNIVERSE_REFRESH_ID)
+            .jsonPath("$.items[2].latestRun.id")
+            .isEqualTo(run.toString())
+            .jsonPath("$.items[2].latestRun.ruleSetVersion")
+            .isEqualTo("universe-rules@1.0.0")
     }
 
     @Test
@@ -78,13 +113,17 @@ class JobControllerIT : AbstractIntegrationTest() {
         fixtures.insert("SUCCEEDED", now.minus(Duration.ofDays(3)))
         fixtures.insert("RUNNING", now.minus(Duration.ofHours(2)), took = null)
         // V2 registered the job moments ago; a job younger than staleAfter is never stale.
-        val registeredAt = jdbcTemplate.queryForObject("SELECT registered_at FROM jobs", java.sql.Timestamp::class.java)
-        jdbcTemplate.update("UPDATE jobs SET registered_at = now() - interval '30 days'")
+        val registeredAt =
+            jdbcTemplate.queryForObject(
+                "SELECT registered_at FROM jobs WHERE name = 'heartbeat'",
+                java.sql.Timestamp::class.java,
+            )
+        jdbcTemplate.update("UPDATE jobs SET registered_at = now() - interval '30 days' WHERE name = 'heartbeat'")
 
         try {
             assertStuckAndStale()
         } finally {
-            jdbcTemplate.update("UPDATE jobs SET registered_at = ?", registeredAt)
+            jdbcTemplate.update("UPDATE jobs SET registered_at = ? WHERE name = 'heartbeat'", registeredAt)
         }
     }
 
@@ -93,15 +132,15 @@ class JobControllerIT : AbstractIntegrationTest() {
             .expectStatus()
             .isOk()
             .expectBody()
-            .jsonPath("$.items[0].latestRun.status")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.status")
             .isEqualTo("TIMED_OUT")
-            .jsonPath("$.items[0].latestRun.failureReason")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.failureReason")
             .isEqualTo("Timed out")
-            .jsonPath("$.items[0].latestRun.finishedAt")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.finishedAt")
             .isEmpty()
-            .jsonPath("$.items[0].latestRun.durationMs")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.durationMs")
             .isEmpty()
-            .jsonPath("$.items[0].stale")
+            .jsonPath("$.items[$HEARTBEAT_INDEX].stale")
             .isEqualTo(true)
     }
 

@@ -54,7 +54,13 @@ class GlobalExceptionHandler(
             exception.details,
         )
         if (exception is ValidationException) {
-            return problems.create(exception.status, exception.message, request, violations = exception.violations)
+            return problems.create(
+                exception.status,
+                exception.message,
+                request,
+                violations = exception.violations,
+                details = exception.details,
+            )
         }
         return problems.from(exception, request)
     }

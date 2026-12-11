@@ -45,18 +45,20 @@ class OpenApiConfig {
     /**
      * Every property of the response schemas is non-null in Kotlin, so all of them are
      * required in the contract. Without this the frontend's generated types would make every
-     * response field optional.
+     * response field optional. [OPTIONAL_PROPERTIES] lists the fields a later feature added as
+     * optional, so a client generated from the earlier contract keeps working (additive change).
      */
     @Bean
     fun requiredResponseFields(): OpenApiCustomizer =
         OpenApiCustomizer { openApi ->
             openApi.components?.schemas.orEmpty().forEach { (name, schema) ->
                 if (name in FULLY_REQUIRED_SCHEMAS) {
+                    val optional = OPTIONAL_PROPERTIES[name].orEmpty()
                     schema.required =
                         schema.properties
                             .orEmpty()
                             .keys
-                            .toList()
+                            .filterNot { it in optional }
                 }
             }
         }
@@ -64,6 +66,9 @@ class OpenApiConfig {
     companion object {
         private val FULLY_REQUIRED_SCHEMAS =
             setOf("UserProfile", "JobStatus", "JobRun", "RunCounts", "PageMetadata", "JobStatusPage", "JobRunPage")
+
+        /** Added by 002 as optional (contracts/openapi.yaml of 002-us-universe-fundamentals). */
+        private val OPTIONAL_PROPERTIES = mapOf("JobRun" to setOf("ruleSetVersion"))
 
         const val BEARER_SCHEME = "bearerAuth"
         const val TAG_USERS = "Users"
