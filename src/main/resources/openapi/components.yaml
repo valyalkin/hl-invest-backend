@@ -204,6 +204,53 @@ responses:
           details:
             resource: job
             jobId: 0b9d4e2f-6a71-4c3e-8f50-2d1e9c7b4a36
+  CompanyNotFound:
+    description: No company with this id
+    headers:
+      X-Request-Id:
+        $ref: '#/components/headers/X-Request-Id'
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/components/schemas/Problem'
+        example:
+          type: urn:problem:hl-invest:not-found
+          title: Not Found
+          status: 404
+          detail: Company 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10 was not found
+          instance: /api/v1/companies/6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+          timestamp: '2026-12-10T09:15:00Z'
+          traceId: 4be0baf6ee174255
+          details:
+            reason: company-not-found
+            resource: company
+            companyId: 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+  AsOfInFuture:
+    description: '`asOf` is after today'
+    headers:
+      X-Request-Id:
+        $ref: '#/components/headers/X-Request-Id'
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/components/schemas/Problem'
+        example:
+          type: urn:problem:hl-invest:unprocessable-entity
+          title: Unprocessable Entity
+          status: 422
+          detail: The request has invalid parameters
+          instance: /api/v1/companies/6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10/facts
+          timestamp: '2026-12-10T09:15:00Z'
+          traceId: 4be0baf6ee174255
+          details:
+            reason: as-of-in-future
+            asOf: '2027-01-01'
+            today: '2026-12-10'
+          errors:
+          - pointer: '#/asOf'
+            field: asOf
+            code: PastOrPresent
+            message: must be today or earlier
 schemas:
   BaseCurrency:
     type: string

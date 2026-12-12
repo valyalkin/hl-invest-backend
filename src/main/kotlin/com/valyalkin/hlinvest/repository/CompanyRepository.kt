@@ -2,19 +2,24 @@ package com.valyalkin.hlinvest.repository
 
 import com.valyalkin.hlinvest.model.Company
 import com.valyalkin.hlinvest.model.CompanyFilter
+import com.valyalkin.hlinvest.model.CompanyRecord
 import com.valyalkin.hlinvest.model.CompanySort
 import com.valyalkin.hlinvest.model.CompanyStatus
 import com.valyalkin.hlinvest.model.DataSource
 import com.valyalkin.hlinvest.model.ExchangeMic
+import com.valyalkin.hlinvest.model.FormerTicker
 import com.valyalkin.hlinvest.model.InactiveReason
 import com.valyalkin.hlinvest.model.Listing
+import com.valyalkin.hlinvest.model.ListingDetail
 import com.valyalkin.hlinvest.model.Money
 import com.valyalkin.hlinvest.model.PublicFloat
 import com.valyalkin.hlinvest.model.ScorecardModel
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
@@ -46,6 +51,62 @@ class CompanyRepository(
             .params(where.params)
             .query(Long::class.java)
             .single()
+    }
+
+    fun findById(id: UUID): CompanyRecord? =
+        jdbc
+            .sql("SELECT c.* FROM companies c WHERE c.id = :id")
+            .param("id", id)
+            .query { rs, _ ->
+                CompanyRecord(
+                    company = rs.toCompany(),
+                    formerNames = (rs.getArray("former_names").array as Array<*>).map(Any?::toString),
+                    country = rs.getString("country"),
+                    reportingStandard = rs.getString("reporting_standard"),
+                    sicCode = rs.getObject("sic_code") as Int?,
+                    fiscalYearEnd = rs.getString("fiscal_year_end"),
+                    universeRulesVersion = rs.getString("universe_rules_version"),
+                    factRulesVersion = rs.getString("facts_loaded_rules_version"),
+                    firstSeenAt = rs.instant("first_seen_at") ?: Instant.EPOCH,
+                    factsLoadedAt = rs.instant("facts_loaded_at"),
+                )
+            }.optional()
+            .orElse(null)
+
+    /** Every listing of the company, primary first, each with its former tickers oldest first. */
+    fun listingDetails(companyId: UUID): List<ListingDetail> {
+        val history =
+            jdbc
+                .sql(
+                    "SELECT h.* FROM listing_ticker_history h JOIN listings l ON l.id = h.listing_id " +
+                        "WHERE l.company_id = :id ORDER BY h.valid_from",
+                ).param("id", companyId)
+                .query { rs, _ ->
+                    rs.getObject("listing_id", UUID::class.java) to
+                        FormerTicker(
+                            rs.getString("ticker"),
+                            rs.getObject("valid_from", LocalDate::class.java),
+                            rs.getObject("valid_to", LocalDate::class.java),
+                        )
+                }.list()
+                .groupBy({ it.first }, { it.second })
+        return jdbc
+            .sql(
+                "SELECT * FROM listings WHERE company_id = :id " +
+                    "ORDER BY is_primary DESC, delisted_on IS NOT NULL, sec_order",
+            ).param("id", companyId)
+            .query { rs, _ ->
+                val id = rs.getObject("id", UUID::class.java)
+                ListingDetail(
+                    id = id,
+                    listing = Listing(ExchangeMic.valueOf(rs.getString("exchange_mic")), rs.getString("ticker")),
+                    currency = rs.getString("currency"),
+                    primary = rs.getBoolean("is_primary"),
+                    listedFrom = rs.getObject("listed_from", LocalDate::class.java),
+                    delistedOn = rs.getObject("delisted_on", LocalDate::class.java),
+                    formerTickers = history[id].orEmpty(),
+                )
+            }.list()
     }
 
     /** Each company's primary listing: the live one, else the most recently delisted one. */
@@ -153,6 +214,8 @@ class CompanyRepository(
             inactiveSince = getObject("inactive_since", LocalDate::class.java),
         )
     }
+
+    private fun ResultSet.instant(column: String): Instant? = getObject(column, OffsetDateTime::class.java)?.toInstant()
 
     private companion object {
         /** `companies.public_float` is in USD (research R-103). */

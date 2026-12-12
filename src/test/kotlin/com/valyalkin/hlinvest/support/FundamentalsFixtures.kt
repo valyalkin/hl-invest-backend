@@ -11,7 +11,8 @@ import java.util.UUID
  *
  * | Company          | Scorecard | Shape                                                           |
  * |------------------|-----------|-----------------------------------------------------------------|
- * | [apple]          | GENERAL   | FY2022-2024 facts; FY2023 revenue restated by a 10-K/A          |
+ * | [apple]          | GENERAL   | FY2022-2024 facts; FY2023 revenue restated by a 10-K/A;         |
+ * |                  |           | FY2022 shares split-adjusted in the FY2024 10-K; derived debt   |
  * | [jpmorgan]       | BANK      | Revenue only; gaps NO_MAPPED_LINE and NOT_REPORTED; stale       |
  * | [berkshire]      | INSURANCE | No float (size unknown); operating income by fallback           |
  * | [delisted]       | GENERAL   | INACTIVE (NOT_LISTED); one fact                                 |
@@ -119,7 +120,43 @@ class FundamentalsFixtures(
             AAPL_FY2023_AMENDED,
             changeKind = "RESTATEMENT",
         )
+        seedAppleAdjustments()
         coverage(apple, minCoreYears = 3, lastFiscalYearEnd = "2024-09-28", lastFiled = "2024-11-01")
+    }
+
+    /** A split-adjusted share count, a derived value and the load stamp. */
+    private fun seedAppleAdjustments() {
+        // FY2022 diluted shares restated for a 4-for-1 split in the FY2024 10-K (illustrative).
+        fact(
+            apple,
+            "diluted_shares",
+            2022,
+            "2021-09-26",
+            "2022-09-24",
+            "61632380000",
+            AAPL_FY2024,
+            unit = "shares",
+            currency = null,
+            concept = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding",
+            changeKind = "SPLIT",
+        )
+        fact(
+            apple,
+            "long_term_debt",
+            2024,
+            null,
+            "2024-09-28",
+            "85750000000",
+            AAPL_FY2024,
+            concept = "derived:long_term_debt",
+            derivedFrom = listOf("us-gaap:LongTermDebt", "us-gaap:LongTermDebtCurrent"),
+        )
+        jdbc.update(
+            "UPDATE companies SET facts_loaded_accession = ?, facts_loaded_rules_version = 'fact-rules@1.0.1', " +
+                "facts_loaded_at = '2026-12-08T04:00:00Z', former_names = ARRAY['APPLE COMPUTER INC'] WHERE id = ?",
+            AAPL_FY2024,
+            apple,
+        )
     }
 
     private fun seedJpMorgan() {
@@ -277,13 +314,14 @@ class FundamentalsFixtures(
         fallback: Boolean = false,
         periodKind: String = "ANNUAL",
         changeKind: String = "ORIGINAL",
+        derivedFrom: List<String>? = null,
     ) {
         jdbc.update(
             "INSERT INTO financial_facts (id, company_id, fact_key, period_kind, fiscal_year, period_start, " +
-                "period_end, value, unit, currency, concept, is_fallback, accession_number, filed_on, source, " +
-                "retrieved_at, rules_version, change_kind) SELECT ?, ?, ?, ?, ?, ?::date, ?::date, ?::numeric, ?, " +
-                "?, ?, ?, accession_number, filed_on, 'EDGAR', '2026-12-08T04:00:00Z', 'fact-rules@1.0.0', ? " +
-                "FROM filings WHERE accession_number = ?",
+                "period_end, value, unit, currency, concept, is_fallback, derived_from, accession_number, filed_on, " +
+                "source, retrieved_at, rules_version, change_kind) SELECT ?, ?, ?, ?, ?, ?::date, ?::date, " +
+                "?::numeric, ?, ?, ?, ?, string_to_array(?, ','), accession_number, filed_on, 'EDGAR', " +
+                "'2026-12-08T04:00:00Z', 'fact-rules@1.0.0', ? FROM filings WHERE accession_number = ?",
             UUID.randomUUID(),
             company,
             key,
@@ -296,6 +334,7 @@ class FundamentalsFixtures(
             currency,
             concept,
             fallback,
+            derivedFrom?.joinToString(","),
             changeKind,
             accession,
         )

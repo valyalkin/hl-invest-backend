@@ -1,14 +1,18 @@
 package com.valyalkin.hlinvest.controller
 
 import com.valyalkin.hlinvest.config.OpenApiConfig
+import com.valyalkin.hlinvest.dto.CompanyDetailResponse
 import com.valyalkin.hlinvest.dto.CompanySummaryPageResponse
+import com.valyalkin.hlinvest.dto.FactTableResponse
 import com.valyalkin.hlinvest.dto.toCompanyPage
+import com.valyalkin.hlinvest.dto.toResponse
 import com.valyalkin.hlinvest.model.CompanyFilter
 import com.valyalkin.hlinvest.model.CompanySort
 import com.valyalkin.hlinvest.model.CompanyStatus
 import com.valyalkin.hlinvest.model.ExchangeMic
 import com.valyalkin.hlinvest.model.ScorecardModel
 import com.valyalkin.hlinvest.service.CompanyService
+import com.valyalkin.hlinvest.service.FactService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.headers.Header
@@ -21,11 +25,15 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
+import java.util.UUID
 
 /**
  * The US company universe (002 US1). Read-only shared data: every signed-in caller sees the same
@@ -36,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = OpenApiConfig.TAG_COMPANIES)
 class CompanyController(
     private val companies: CompanyService,
+    private val facts: FactService,
 ) {
     @GetMapping
     @Operation(
@@ -105,11 +114,74 @@ class CompanyController(
                 size,
             ).toCompanyPage()
 
+    @GetMapping("/{companyId}")
+    @Operation(operationId = "getCompany", summary = "One company's details")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The company",
+        headers = [Header(name = "X-Request-Id", ref = OpenApiConfig.REQUEST_ID_HEADER_REF)],
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = Schema(implementation = CompanyDetailResponse::class),
+            ),
+        ],
+    )
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthenticated")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/CompanyNotFound")
+    @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalError")
+    @ApiResponse(responseCode = "503", ref = "#/components/responses/ServiceUnavailable")
+    fun getCompany(
+        @PathVariable companyId: UUID,
+    ): CompanyDetailResponse = companies.detail(companyId).toResponse()
+
+    @GetMapping("/{companyId}/facts")
+    @Operation(
+        operationId = "getCompanyFacts",
+        summary = "Annual financial facts with provenance, as known on a date",
+        description = GET_FACTS,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "The facts table",
+        headers = [Header(name = "X-Request-Id", ref = OpenApiConfig.REQUEST_ID_HEADER_REF)],
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = Schema(implementation = FactTableResponse::class),
+            ),
+        ],
+    )
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthenticated")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/CompanyNotFound")
+    @ApiResponse(responseCode = "422", ref = "#/components/responses/AsOfInFuture")
+    @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalError")
+    @ApiResponse(responseCode = "503", ref = "#/components/responses/ServiceUnavailable")
+    fun getCompanyFacts(
+        @PathVariable companyId: UUID,
+        @Parameter(
+            description = "Use only filings made on or before this date (not in the future)",
+            example = "2019-06-30",
+        )
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        asOf: LocalDate?,
+    ): FactTableResponse = facts.table(companyId, asOf).toResponse()
+
     companion object {
         const val BASE_PATH: String = "/api/v1/companies"
         private const val MAX_PAGE = 100L
         private const val MAX_QUERY = 64
         private const val SORT_PATTERN = "name,asc|name,desc|publicFloat,desc|publicFloat,asc"
+
+        private const val GET_FACTS =
+            "Every fact value is the latest one filed on or before `asOf` (default: today), so `asOf` " +
+                "reproduces what was known on that date (point-in-time). Each value carries its reported " +
+                "line, whether it is a fallback, its filing and earlier values for the same period " +
+                "(`history`, oldest first). Gaps are returned only for the current view. Periods are " +
+                "newest first. Fact keys refer to `/api/v1/metrics`."
 
         private const val LIST_COMPANIES =
             "Paginated. Defaults to active companies sorted by name. `q` matches, case-insensitively, " +

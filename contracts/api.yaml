@@ -19,6 +19,8 @@ tags:
     \ to users)"
 - name: Companies
   description: "The US company universe (shared data, read-only to users)"
+- name: Metrics
+  description: Plain-language definitions of every financial fact (the Metrics guide)
 - name: Operations
   description: Unversioned probes for the platform (not routed through the ingress)
 paths:
@@ -108,6 +110,54 @@ paths:
               examples:
                 firstVisit:
                   $ref: "#/components/examples/ProfileFirstVisit"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/metrics:
+    get:
+      tags:
+      - Metrics
+      summary: Every financial fact's plain-language definition
+      description: "The Metrics guide, ordered by statement group then `sortOrder`.\
+        \ Paginated like every collection; the list is under 100 entries, so the default\
+        \ page (100) returns all of it."
+      operationId: listMetrics
+      parameters:
+      - name: page
+        in: query
+        description: Zero-based page index
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: Page size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: One page of definitions
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetricPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "500":
@@ -322,6 +372,90 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/companies/{companyId}:
+    get:
+      tags:
+      - Companies
+      summary: One company's details
+      operationId: getCompany
+      parameters:
+      - name: companyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: The company
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/CompanyNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/companies/{companyId}/facts:
+    get:
+      tags:
+      - Companies
+      summary: "Annual financial facts with provenance, as known on a date"
+      description: "Every fact value is the latest one filed on or before `asOf` (default:\
+        \ today), so `asOf` reproduces what was known on that date (point-in-time).\
+        \ Each value carries its reported line, whether it is a fallback, its filing\
+        \ and earlier values for the same period (`history`, oldest first). Gaps are\
+        \ returned only for the current view. Periods are newest first. Fact keys\
+        \ refer to `/api/v1/metrics`."
+      operationId: getCompanyFacts
+      parameters:
+      - name: companyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: asOf
+        in: query
+        description: Use only filings made on or before this date (not in the future)
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2019-06-30
+      responses:
+        "200":
+          description: The facts table
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactTable"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/CompanyNotFound"
+        "422":
+          $ref: "#/components/responses/AsOfInFuture"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   schemas:
     Problem:
@@ -507,6 +641,104 @@ components:
       - firstSeenAt
       - id
       - lastSeenAt
+    MetricDefinition:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          example: interest_expense
+        name:
+          type: string
+        statementGroup:
+          type: string
+          enum:
+          - INCOME_STATEMENT
+          - BALANCE_SHEET
+          - CASH_FLOW
+          - SHARES
+          - FINANCIALS
+          - REIT
+        sortOrder:
+          type: integer
+          format: int32
+        shortMeaning:
+          type: string
+        explanation:
+          type: string
+        feeds:
+          type: string
+        scorecards:
+          type: array
+          items:
+            type: string
+            $ref: "#/components/schemas/ScorecardModel"
+            enum:
+            - GENERAL
+            - BANK
+            - INSURANCE
+            - REIT
+        unitKind:
+          type: string
+          enum:
+          - MONEY
+          - SHARES
+          - PER_SHARE
+        optional:
+          type: boolean
+      required:
+      - explanation
+      - feeds
+      - key
+      - name
+      - optional
+      - scorecards
+      - shortMeaning
+      - sortOrder
+      - statementGroup
+      - unitKind
+    MetricPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetricDefinition"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+      required:
+      - items
+      - page
+    PageMetadata:
+      type: object
+      additionalProperties: false
+      properties:
+        number:
+          type: integer
+          format: int32
+          example: 0
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          example: 20
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+          example: 1
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int32
+          example: 1
+          minimum: 0
+      required:
+      - number
+      - size
+      - totalElements
+      - totalPages
     JobRun:
       type: object
       additionalProperties: false
@@ -654,35 +886,6 @@ components:
       - fetched
       - rejected
       - written
-    PageMetadata:
-      type: object
-      additionalProperties: false
-      properties:
-        number:
-          type: integer
-          format: int32
-          example: 0
-          minimum: 0
-        size:
-          type: integer
-          format: int32
-          example: 20
-          minimum: 1
-        totalElements:
-          type: integer
-          format: int64
-          example: 1
-          minimum: 0
-        totalPages:
-          type: integer
-          format: int32
-          example: 1
-          minimum: 0
-      required:
-      - number
-      - size
-      - totalElements
-      - totalPages
     JobRunPage:
       type: object
       additionalProperties: false
@@ -830,6 +1033,417 @@ components:
       required:
       - exchange
       - ticker
+    CompanyDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        cik:
+          type: integer
+          format: int32
+          description: SEC Central Index Key
+          example: 320193
+        name:
+          type: string
+        listings:
+          type: array
+          description: Primary listing first
+          items:
+            $ref: "#/components/schemas/Security"
+        sector:
+          type:
+          - string
+          - "null"
+          description: SEC industry description
+        scorecardModel:
+          type: string
+          $ref: "#/components/schemas/ScorecardModel"
+          enum:
+          - GENERAL
+          - BANK
+          - INSURANCE
+          - REIT
+        cyclical:
+          type: boolean
+        publicFloat:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        publicFloatAsOf:
+          type:
+          - string
+          - "null"
+          format: date
+        publicFloatSource:
+          type:
+          - string
+          - "null"
+          enum:
+          - EDGAR
+        sizeUnknown:
+          type: boolean
+        sizeBuffer:
+          type: boolean
+        yearsAvailable:
+          type:
+          - integer
+          - "null"
+          format: int32
+        status:
+          type: string
+          $ref: "#/components/schemas/CompanyStatus"
+          enum:
+          - ACTIVE
+          - INACTIVE
+        inactiveReason:
+          oneOf:
+          - $ref: "#/components/schemas/InactiveReason"
+          - type: "null"
+        inactiveSince:
+          type:
+          - string
+          - "null"
+          format: date
+        listingDetails:
+          type: array
+          items:
+            $ref: "#/components/schemas/Listing"
+        formerNames:
+          type: array
+          items:
+            type: string
+        country:
+          type: string
+          example: US
+        reportingStandard:
+          type: string
+          enum:
+          - US_GAAP
+          - IFRS
+        sicCode:
+          type:
+          - integer
+          - "null"
+          format: int32
+        fiscalYearEnd:
+          type:
+          - string
+          - "null"
+          description: Month-day
+          example: 09-27
+          pattern: "^\\d{2}-\\d{2}$"
+        universeRulesVersion:
+          type: string
+          example: universe-rules@1.0.1
+        factRulesVersion:
+          type:
+          - string
+          - "null"
+          example: fact-rules@1.0.1
+        firstSeenAt:
+          type: string
+          format: date-time
+        factsLoadedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        secFilingsUrl:
+          type: string
+          format: uri
+      required:
+      - cik
+      - country
+      - cyclical
+      - firstSeenAt
+      - formerNames
+      - id
+      - listingDetails
+      - listings
+      - name
+      - reportingStandard
+      - scorecardModel
+      - sizeUnknown
+      - status
+      - universeRulesVersion
+    FormerTicker:
+      type: object
+      additionalProperties: false
+      properties:
+        ticker:
+          type: string
+          example: FB
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - ticker
+      - validFrom
+      - validTo
+    Listing:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        security:
+          $ref: "#/components/schemas/Security"
+        currency:
+          type: string
+          example: USD
+        primary:
+          type: boolean
+        listedFrom:
+          type: string
+          format: date
+        delistedOn:
+          type:
+          - string
+          - "null"
+          format: date
+        formerTickers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerTicker"
+      required:
+      - currency
+      - formerTickers
+      - id
+      - listedFrom
+      - primary
+      - security
+    FactCell:
+      type: object
+      additionalProperties: false
+      description: One fact for one period. Exactly one of `current` or `gap` is set
+        unless `status` is UNKNOWN_AS_OF.
+      properties:
+        periodIndex:
+          type: integer
+          format: int32
+          description: Index into FactTable.periods
+        status:
+          type: string
+          enum:
+          - VALUE
+          - GAP
+          - UNKNOWN_AS_OF
+        current:
+          oneOf:
+          - $ref: "#/components/schemas/FactValue"
+          - type: "null"
+        restated:
+          type: boolean
+          description: True when an earlier value was replaced by a restatement
+        splitAdjusted:
+          type: boolean
+          description: True when an earlier value was replaced by a stock-split adjustment
+        history:
+          type: array
+          description: "Earlier values for the same period, oldest first"
+          items:
+            $ref: "#/components/schemas/FactValue"
+        gap:
+          oneOf:
+          - $ref: "#/components/schemas/FactGap"
+          - type: "null"
+      required:
+      - periodIndex
+      - status
+    FactPeriod:
+      type: object
+      additionalProperties: false
+      properties:
+        fiscalYear:
+          type: integer
+          format: int32
+        kind:
+          type: string
+          enum:
+          - ANNUAL
+          - TRANSITION
+        periodStart:
+          type:
+          - string
+          - "null"
+          format: date
+        periodEnd:
+          type: string
+          format: date
+      required:
+      - fiscalYear
+      - kind
+      - periodEnd
+    FactRow:
+      type: object
+      additionalProperties: false
+      properties:
+        factKey:
+          type: string
+          description: Key into /api/v1/metrics
+          example: operating_income
+        primaryConcept:
+          type:
+          - string
+          - "null"
+          description: Most common concept among the row's current values; other cells
+            come from a secondary line
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/FactCell"
+      required:
+      - cells
+      - factKey
+    FactTable:
+      type: object
+      additionalProperties: false
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        asOf:
+          type: string
+          format: date
+        currentView:
+          type: boolean
+          description: True when asOf is today; gaps are included only then
+        factRulesVersion:
+          type:
+          - string
+          - "null"
+        periods:
+          type: array
+          description: Newest first
+          items:
+            $ref: "#/components/schemas/FactPeriod"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/FactRow"
+      required:
+      - asOf
+      - companyId
+      - currentView
+      - factRulesVersion
+      - periods
+      - rows
+    FactValue:
+      type: object
+      additionalProperties: false
+      properties:
+        value:
+          type: string
+          description: Exact decimal
+          example: "123216000000"
+          pattern: ^-?\d+(\.\d+)?$
+        unit:
+          type: string
+          description: "As reported, never converted: ISO 4217 code for money, `shares`,\
+            \ or `<code>/shares`"
+          example: USD
+          pattern: "^([A-Z]{3}|shares|[A-Z]{3}/shares)$"
+        currency:
+          type:
+          - string
+          - "null"
+        concept:
+          type: string
+          example: us-gaap:OperatingIncomeLoss
+        fallback:
+          type: boolean
+          description: True when taken from the fact's documented fallback
+        source:
+          type: string
+          description: Provider the value was retrieved from
+          enum:
+          - EDGAR
+        derivedFrom:
+          type:
+          - array
+          - "null"
+          description: Input concepts when derived from other lines of the same filing
+            (concept derived:<key>)
+          items:
+            type: string
+        changeKind:
+          type: string
+          description: ORIGINAL for the first value of a period; RESTATEMENT or SPLIT
+            for a later one
+          enum:
+          - ORIGINAL
+          - RESTATEMENT
+          - SPLIT
+        filing:
+          $ref: "#/components/schemas/FilingRef"
+      required:
+      - changeKind
+      - concept
+      - fallback
+      - filing
+      - source
+      - unit
+      - value
+    FilingRef:
+      type: object
+      additionalProperties: false
+      properties:
+        accessionNumber:
+          type: string
+          example: 0000200406-24-000013
+        form:
+          type: string
+          enum:
+          - 10-K
+          - 10-K/A
+          - 10-KT
+          - 10-KT/A
+        filedOn:
+          type: string
+          format: date
+        url:
+          type: string
+          format: uri
+      required:
+      - accessionNumber
+      - filedOn
+      - form
+      - url
+    FactGap:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          enum:
+          - NOT_REPORTED
+          - NO_MAPPED_LINE
+          - FAILED_CHECK
+        checkName:
+          type:
+          - string
+          - "null"
+          example: NON_NEGATIVE
+        rawValue:
+          type:
+          - string
+          - "null"
+        rawUnit:
+          type:
+          - string
+          - "null"
+        filing:
+          oneOf:
+          - $ref: "#/components/schemas/FilingRef"
+          - type: "null"
+      required:
+      - reason
   responses:
     BadRequest:
       description: An invalid query parameter (for example `size` above its cap or
@@ -874,6 +1488,53 @@ components:
             details:
               resource: job
               jobId: 0b9d4e2f-6a71-4c3e-8f50-2d1e9c7b4a36
+    CompanyNotFound:
+      description: No company with this id
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: urn:problem:hl-invest:not-found
+            title: Not Found
+            status: 404
+            detail: Company 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10 was not found
+            instance: /api/v1/companies/6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+            timestamp: 2026-12-10T09:15:00Z
+            traceId: 4be0baf6ee174255
+            details:
+              reason: company-not-found
+              resource: company
+              companyId: 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+    AsOfInFuture:
+      description: '`asOf` is after today'
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: urn:problem:hl-invest:unprocessable-entity
+            title: Unprocessable Entity
+            status: 422
+            detail: The request has invalid parameters
+            instance: /api/v1/companies/6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10/facts
+            timestamp: 2026-12-10T09:15:00Z
+            traceId: 4be0baf6ee174255
+            details:
+              reason: as-of-in-future
+              asOf: 2027-01-01
+              today: 2026-12-10
+            errors:
+            - pointer: "#/asOf"
+              field: asOf
+              code: PastOrPresent
+              message: must be today or earlier
     Unauthenticated:
       description: "Missing, malformed, expired, wrongly signed, wrong-issuer or wrong-audience\
         \ token. No data is returned or created."

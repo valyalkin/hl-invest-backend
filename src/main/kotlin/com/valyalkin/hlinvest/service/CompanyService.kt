@@ -1,7 +1,9 @@
 package com.valyalkin.hlinvest.service
 
 import com.valyalkin.hlinvest.config.InvestProperties
+import com.valyalkin.hlinvest.error.CompanyNotFoundException
 import com.valyalkin.hlinvest.model.Company
+import com.valyalkin.hlinvest.model.CompanyDetail
 import com.valyalkin.hlinvest.model.CompanyFilter
 import com.valyalkin.hlinvest.model.CompanySort
 import com.valyalkin.hlinvest.model.CompanyStatus
@@ -10,6 +12,7 @@ import com.valyalkin.hlinvest.model.Page
 import com.valyalkin.hlinvest.repository.CompanyRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 /**
  * The US universe for the Companies list (002 FR-001..FR-006). Shared read-only data: every
@@ -42,6 +45,33 @@ class CompanyService(
                 )
             }
         return Page(items, page, size, companies.count(filter))
+    }
+
+    @Transactional(readOnly = true)
+    fun detail(id: UUID): CompanyDetail {
+        val record = companies.findById(id) ?: throw CompanyNotFoundException(id)
+        val company = record.company
+        val listings = companies.listingDetails(id)
+        val summary =
+            CompanySummary(
+                company = company,
+                listings = listings.filter { it.primary }.map { it.listing },
+                sizeBuffer = isKeptBelowThreshold(company),
+                yearsAvailable = companies.yearsAvailable(listOf(id))[id],
+            )
+        return CompanyDetail(
+            summary = summary,
+            listingDetails = listings,
+            formerNames = record.formerNames,
+            country = record.country,
+            reportingStandard = record.reportingStandard,
+            sicCode = record.sicCode,
+            fiscalYearEnd = record.fiscalYearEnd,
+            universeRulesVersion = record.universeRulesVersion,
+            factRulesVersion = record.factRulesVersion,
+            firstSeenAt = record.firstSeenAt,
+            factsLoadedAt = record.factsLoadedAt,
+        )
     }
 
     private fun isKeptBelowThreshold(company: Company): Boolean {

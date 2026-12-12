@@ -38,6 +38,9 @@ class OpenApiConfig {
                         .name(TAG_COMPANIES)
                         .description("The US company universe (shared data, read-only to users)"),
                     Tag()
+                        .name(TAG_METRICS)
+                        .description("Plain-language definitions of every financial fact (the Metrics guide)"),
+                    Tag()
                         .name(TAG_OPERATIONS)
                         .description("Unversioned probes for the platform (not routed through the ingress)"),
                 ),
@@ -80,6 +83,18 @@ class OpenApiConfig {
                 "Security",
                 "CompanySummary",
                 "CompanySummaryPage",
+                "CompanyDetail",
+                "Listing",
+                "FormerTicker",
+                "FilingRef",
+                "FactValue",
+                "FactGap",
+                "FactCell",
+                "FactRow",
+                "FactPeriod",
+                "FactTable",
+                "MetricDefinition",
+                "MetricPage",
             )
 
         /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
@@ -97,6 +112,28 @@ class OpenApiConfig {
                         "inactiveReason",
                         "inactiveSince",
                     ),
+                "CompanyDetail" to
+                    setOf(
+                        "sector",
+                        "publicFloat",
+                        "publicFloatAsOf",
+                        "publicFloatSource",
+                        "sizeBuffer",
+                        "yearsAvailable",
+                        "inactiveReason",
+                        "inactiveSince",
+                        "sicCode",
+                        "fiscalYearEnd",
+                        "factRulesVersion",
+                        "factsLoadedAt",
+                        "secFilingsUrl",
+                    ),
+                "Listing" to setOf("delistedOn"),
+                "FactValue" to setOf("currency", "derivedFrom"),
+                "FactGap" to setOf("checkName", "rawValue", "rawUnit", "filing"),
+                "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
+                "FactRow" to setOf("primaryConcept"),
+                "FactPeriod" to setOf("periodStart"),
             )
 
         const val BEARER_SCHEME = "bearerAuth"
@@ -104,6 +141,7 @@ class OpenApiConfig {
         const val TAG_OPERATIONS = "Operations"
         const val TAG_JOBS = "Jobs"
         const val TAG_COMPANIES = "Companies"
+        const val TAG_METRICS = "Metrics"
         const val PROBLEM_SCHEMA = "Problem"
         const val FIELD_VIOLATION_SCHEMA = "FieldViolation"
         const val HEALTH_SCHEMA = "HealthStatus"
