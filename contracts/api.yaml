@@ -21,6 +21,9 @@ tags:
   description: "The US company universe (shared data, read-only to users)"
 - name: Metrics
   description: Plain-language definitions of every financial fact (the Metrics guide)
+- name: Coverage
+  description: "How complete and current the loaded fundamentals are (shared data,\
+    \ read-only)"
 - name: Operations
   description: Unversioned probes for the platform (not routed through the ingress)
 paths:
@@ -275,6 +278,87 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/coverage:
+    get:
+      tags:
+      - Coverage
+      summary: How complete and current the loaded fundamentals are
+      operationId: getCoverage
+      responses:
+        "200":
+          description: Coverage summary over active companies
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverageSummary"
+              examples:
+                loaded:
+                  $ref: "#/components/examples/CoverageLoaded"
+                empty:
+                  $ref: "#/components/examples/CoverageEmpty"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/coverage/companies:
+    get:
+      tags:
+      - Coverage
+      summary: Active companies with a given coverage issue
+      operationId: listCoverageCompanies
+      parameters:
+      - name: issue
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/CoverageIssue"
+      - name: page
+        in: query
+        description: Zero-based page index
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: Page size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: "One page, ordered by name"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverageCompanyPage"
+              examples:
+                stale:
+                  $ref: "#/components/examples/CoverageStalePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -585,6 +669,13 @@ components:
       - NOT_A_10K_FILER
       - NO_RECENT_ANNUAL_REPORT
       - EXCLUDED_TYPE
+    CoverageIssue:
+      type: string
+      enum:
+      - SHORT_HISTORY
+      - GAPS
+      - STALE
+      - SIZE_UNKNOWN
     UserProfile:
       type: object
       additionalProperties: false
@@ -899,6 +990,144 @@ components:
       required:
       - items
       - page
+    CoverageSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        loaded:
+          type: boolean
+          description: False until the first fundamentals load; counts are then 0
+            and must not be shown as results
+        activeCompanies:
+          type: integer
+          format: int32
+        companiesWithTenYears:
+          type: integer
+          format: int32
+          description: Every core fact of the company's scorecard has >= 10 fiscal
+            years
+        shortHistoryCompanies:
+          type: integer
+          format: int32
+        staleCompanies:
+          type: integer
+          format: int32
+        sizeUnknownCompanies:
+          type: integer
+          format: int32
+        gapsByFact:
+          type: array
+          description: "Ordered by total gaps, descending"
+          items:
+            $ref: "#/components/schemas/FactGapCount"
+        computedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - activeCompanies
+      - companiesWithTenYears
+      - gapsByFact
+      - loaded
+      - sizeUnknownCompanies
+      - staleCompanies
+    FactGapCount:
+      type: object
+      additionalProperties: false
+      properties:
+        factKey:
+          type: string
+          example: interest_expense
+        notReported:
+          type: integer
+          format: int32
+        noMappedLine:
+          type: integer
+          format: int32
+        failedCheck:
+          type: integer
+          format: int32
+      required:
+      - factKey
+      - failedCheck
+      - noMappedLine
+      - notReported
+    CoverageCompany:
+      type: object
+      additionalProperties: false
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Example Holdings Corp
+        primaryListing:
+          $ref: "#/components/schemas/Security"
+        scorecardModel:
+          type: string
+          $ref: "#/components/schemas/ScorecardModel"
+          enum:
+          - GENERAL
+          - BANK
+          - INSURANCE
+          - REIT
+        minCoreYears:
+          type: integer
+          format: int32
+          description: Fewest fiscal years over the scorecard's core facts
+        gapCount:
+          type: integer
+          format: int32
+        lastFiscalYearEnd:
+          type:
+          - string
+          - "null"
+          format: date
+        lastAnnualFiledOn:
+          type:
+          - string
+          - "null"
+          format: date
+        stale:
+          type: boolean
+      required:
+      - companyId
+      - gapCount
+      - minCoreYears
+      - name
+      - primaryListing
+      - stale
+    CoverageCompanyPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoverageCompany"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+      required:
+      - items
+      - page
+    Security:
+      type: object
+      additionalProperties: false
+      properties:
+        exchange:
+          type: string
+          $ref: "#/components/schemas/ExchangeMic"
+          enum:
+          - XNYS
+          - XNAS
+        ticker:
+          type: string
+          example: AAPL
+      required:
+      - exchange
+      - ticker
     CompanySummary:
       type: object
       additionalProperties: false
@@ -1017,22 +1246,6 @@ components:
       required:
       - amount
       - currency
-    Security:
-      type: object
-      additionalProperties: false
-      properties:
-        exchange:
-          type: string
-          $ref: "#/components/schemas/ExchangeMic"
-          enum:
-          - XNYS
-          - XNAS
-        ticker:
-          type: string
-          example: AAPL
-      required:
-      - exchange
-      - ticker
     CompanyDetail:
       type: object
       additionalProperties: false
@@ -1747,6 +1960,53 @@ components:
           status: ACTIVE
           inactiveReason: null
           inactiveSince: null
+        page:
+          number: 0
+          size: 50
+          totalElements: 1
+          totalPages: 1
+    CoverageLoaded:
+      value:
+        loaded: true
+        activeCompanies: 1487
+        companiesWithTenYears: 1121
+        shortHistoryCompanies: 366
+        staleCompanies: 9
+        sizeUnknownCompanies: 3
+        gapsByFact:
+        - factKey: interest_expense
+          notReported: 812
+          noMappedLine: 140
+          failedCheck: 0
+        - factKey: gross_profit
+          notReported: 640
+          noMappedLine: 95
+          failedCheck: 2
+        computedAt: 2026-12-13T04:41:07Z
+    CoverageEmpty:
+      value:
+        loaded: false
+        activeCompanies: 0
+        companiesWithTenYears: 0
+        shortHistoryCompanies: 0
+        staleCompanies: 0
+        sizeUnknownCompanies: 0
+        gapsByFact: []
+        computedAt: null
+    CoverageStalePage:
+      value:
+        items:
+        - companyId: 7f1e2d3c-4b5a-4968-8776-655443322110
+          name: Example Holdings Corp
+          primaryListing:
+            exchange: XNYS
+            ticker: EXH
+          scorecardModel: GENERAL
+          minCoreYears: 12
+          gapCount: 0
+          lastFiscalYearEnd: 2024-06-30
+          lastAnnualFiledOn: 2024-08-29
+          stale: true
         page:
           number: 0
           size: 50

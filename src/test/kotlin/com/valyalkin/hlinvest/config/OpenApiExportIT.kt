@@ -197,6 +197,8 @@ class OpenApiExportIT : AbstractIntegrationTest() {
                 "get /api/v1/companies/{companyId}/facts" to
                     ("getCompanyFacts" to listOf(200, 400, 401, 404, 422, 500, 503)),
                 "get /api/v1/metrics" to ("listMetrics" to listOf(200, 400, 401, 500, 503)),
+                "get /api/v1/coverage" to ("getCoverage" to listOf(200, 401, 500, 503)),
+                "get /api/v1/coverage/companies" to ("listCoverageCompanies" to listOf(200, 400, 401, 500, 503)),
                 "get /healthz" to ("liveness" to listOf(200)),
                 "get /readyz" to ("readiness" to listOf(200, 503)),
             )

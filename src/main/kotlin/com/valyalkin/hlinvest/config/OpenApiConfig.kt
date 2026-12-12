@@ -41,6 +41,9 @@ class OpenApiConfig {
                         .name(TAG_METRICS)
                         .description("Plain-language definitions of every financial fact (the Metrics guide)"),
                     Tag()
+                        .name(TAG_COVERAGE)
+                        .description("How complete and current the loaded fundamentals are (shared data, read-only)"),
+                    Tag()
                         .name(TAG_OPERATIONS)
                         .description("Unversioned probes for the platform (not routed through the ingress)"),
                 ),
@@ -95,6 +98,10 @@ class OpenApiConfig {
                 "FactTable",
                 "MetricDefinition",
                 "MetricPage",
+                "CoverageSummary",
+                "FactGapCount",
+                "CoverageCompany",
+                "CoverageCompanyPage",
             )
 
         /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
@@ -134,6 +141,8 @@ class OpenApiConfig {
                 "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
                 "FactRow" to setOf("primaryConcept"),
                 "FactPeriod" to setOf("periodStart"),
+                "CoverageSummary" to setOf("shortHistoryCompanies", "computedAt"),
+                "CoverageCompany" to setOf("scorecardModel", "lastFiscalYearEnd", "lastAnnualFiledOn"),
             )
 
         const val BEARER_SCHEME = "bearerAuth"
@@ -142,6 +151,7 @@ class OpenApiConfig {
         const val TAG_JOBS = "Jobs"
         const val TAG_COMPANIES = "Companies"
         const val TAG_METRICS = "Metrics"
+        const val TAG_COVERAGE = "Coverage"
         const val PROBLEM_SCHEMA = "Problem"
         const val FIELD_VIOLATION_SCHEMA = "FieldViolation"
         const val HEALTH_SCHEMA = "HealthStatus"

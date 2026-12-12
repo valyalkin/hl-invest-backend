@@ -161,6 +161,53 @@ examples:
         size: 50
         totalElements: 1
         totalPages: 1
+  CoverageLoaded:
+    value:
+      loaded: true
+      activeCompanies: 1487
+      companiesWithTenYears: 1121
+      shortHistoryCompanies: 366
+      staleCompanies: 9
+      sizeUnknownCompanies: 3
+      gapsByFact:
+      - factKey: interest_expense
+        notReported: 812
+        noMappedLine: 140
+        failedCheck: 0
+      - factKey: gross_profit
+        notReported: 640
+        noMappedLine: 95
+        failedCheck: 2
+      computedAt: '2026-12-13T04:41:07Z'
+  CoverageEmpty:
+    value:
+      loaded: false
+      activeCompanies: 0
+      companiesWithTenYears: 0
+      shortHistoryCompanies: 0
+      staleCompanies: 0
+      sizeUnknownCompanies: 0
+      gapsByFact: []
+      computedAt: null
+  CoverageStalePage:
+    value:
+      items:
+      - companyId: 7f1e2d3c-4b5a-4968-8776-655443322110
+        name: Example Holdings Corp
+        primaryListing:
+          exchange: XNYS
+          ticker: EXH
+        scorecardModel: GENERAL
+        minCoreYears: 12
+        gapCount: 0
+        lastFiscalYearEnd: '2024-06-30'
+        lastAnnualFiledOn: '2024-08-29'
+        stale: true
+      page:
+        number: 0
+        size: 50
+        totalElements: 1
+        totalPages: 1
 responses:
   BadRequest:
     description: An invalid query parameter (for example `size` above its cap or a negative `page`)
@@ -302,3 +349,6 @@ schemas:
     - NOT_A_10K_FILER
     - NO_RECENT_ANNUAL_REPORT
     - EXCLUDED_TYPE
+  CoverageIssue:
+    type: string
+    enum: [SHORT_HISTORY, GAPS, STALE, SIZE_UNKNOWN]
