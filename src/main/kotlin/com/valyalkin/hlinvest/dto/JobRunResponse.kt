@@ -47,6 +47,13 @@ data class JobRunResponse(
     val failureReason: String?,
     @field:Schema(description = "Version (image tag) of the worker that ran the job", example = "12-a1b2c3d")
     val workerVersion: String,
+    @field:Schema(
+        description = "Rule file version(s) the run used; null for jobs without rule files (heartbeat)",
+        example = "universe-rules@1.0.0",
+        maxLength = 48,
+        types = ["string", "null"],
+    )
+    val ruleSetVersion: String?,
 )
 
 @Schema(name = "JobStatus", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)

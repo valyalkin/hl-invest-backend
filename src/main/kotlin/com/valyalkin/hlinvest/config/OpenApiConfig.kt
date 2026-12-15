@@ -35,6 +35,15 @@ class OpenApiConfig {
                         .name(TAG_JOBS)
                         .description("Scheduled worker jobs and their runs (shared system data, read-only to users)"),
                     Tag()
+                        .name(TAG_COMPANIES)
+                        .description("The US company universe (shared data, read-only to users)"),
+                    Tag()
+                        .name(TAG_METRICS)
+                        .description("Plain-language definitions of every financial fact (the Metrics guide)"),
+                    Tag()
+                        .name(TAG_COVERAGE)
+                        .description("How complete and current the loaded fundamentals are (shared data, read-only)"),
+                    Tag()
                         .name(TAG_OPERATIONS)
                         .description("Unversioned probes for the platform (not routed through the ingress)"),
                 ),
@@ -45,30 +54,104 @@ class OpenApiConfig {
     /**
      * Every property of the response schemas is non-null in Kotlin, so all of them are
      * required in the contract. Without this the frontend's generated types would make every
-     * response field optional.
+     * response field optional. [OPTIONAL_PROPERTIES] lists the fields a later feature added as
+     * optional, so a client generated from the earlier contract keeps working (additive change).
      */
     @Bean
     fun requiredResponseFields(): OpenApiCustomizer =
         OpenApiCustomizer { openApi ->
             openApi.components?.schemas.orEmpty().forEach { (name, schema) ->
                 if (name in FULLY_REQUIRED_SCHEMAS) {
+                    val optional = OPTIONAL_PROPERTIES[name].orEmpty()
                     schema.required =
                         schema.properties
                             .orEmpty()
                             .keys
-                            .toList()
+                            .filterNot { it in optional }
                 }
             }
         }
 
     companion object {
         private val FULLY_REQUIRED_SCHEMAS =
-            setOf("UserProfile", "JobStatus", "JobRun", "RunCounts", "PageMetadata", "JobStatusPage", "JobRunPage")
+            setOf(
+                "UserProfile",
+                "JobStatus",
+                "JobRun",
+                "RunCounts",
+                "PageMetadata",
+                "JobStatusPage",
+                "JobRunPage",
+                "Money",
+                "Security",
+                "CompanySummary",
+                "CompanySummaryPage",
+                "CompanyDetail",
+                "Listing",
+                "FormerTicker",
+                "FilingRef",
+                "FactValue",
+                "FactGap",
+                "FactCell",
+                "FactRow",
+                "FactPeriod",
+                "FactTable",
+                "MetricDefinition",
+                "MetricPage",
+                "CoverageSummary",
+                "FactGapCount",
+                "CoverageCompany",
+                "CoverageCompanyPage",
+            )
+
+        /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
+        private val OPTIONAL_PROPERTIES =
+            mapOf(
+                "JobRun" to setOf("ruleSetVersion"),
+                "CompanySummary" to
+                    setOf(
+                        "sector",
+                        "publicFloat",
+                        "publicFloatAsOf",
+                        "publicFloatSource",
+                        "sizeBuffer",
+                        "yearsAvailable",
+                        "inactiveReason",
+                        "inactiveSince",
+                    ),
+                "CompanyDetail" to
+                    setOf(
+                        "sector",
+                        "publicFloat",
+                        "publicFloatAsOf",
+                        "publicFloatSource",
+                        "sizeBuffer",
+                        "yearsAvailable",
+                        "inactiveReason",
+                        "inactiveSince",
+                        "sicCode",
+                        "fiscalYearEnd",
+                        "factRulesVersion",
+                        "factsLoadedAt",
+                        "secFilingsUrl",
+                    ),
+                "Listing" to setOf("delistedOn"),
+                "FactValue" to setOf("currency", "derivedFrom"),
+                "FactGap" to setOf("checkName", "rawValue", "rawUnit", "filing"),
+                "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
+                "FactRow" to setOf("primaryConcept"),
+                "FactPeriod" to setOf("periodStart"),
+                "CoverageSummary" to setOf("shortHistoryCompanies", "computedAt"),
+                "CoverageCompany" to setOf("scorecardModel", "lastFiscalYearEnd", "lastAnnualFiledOn"),
+            )
 
         const val BEARER_SCHEME = "bearerAuth"
         const val TAG_USERS = "Users"
         const val TAG_OPERATIONS = "Operations"
         const val TAG_JOBS = "Jobs"
+        const val TAG_COMPANIES = "Companies"
+        const val TAG_METRICS = "Metrics"
+        const val TAG_COVERAGE = "Coverage"
         const val PROBLEM_SCHEMA = "Problem"
         const val FIELD_VIOLATION_SCHEMA = "FieldViolation"
         const val HEALTH_SCHEMA = "HealthStatus"

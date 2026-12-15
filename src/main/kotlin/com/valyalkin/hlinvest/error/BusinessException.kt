@@ -97,9 +97,10 @@ class UnauthenticatedException(
  * the same `errors` array as a Bean Validation failure, so a client sees one shape for "fix these
  * fields" whichever layer found them (research R-009).
  */
-class ValidationException(
+open class ValidationException(
     val violations: List<FieldViolation>,
-) : UnprocessableEntityException(describe(violations)) {
+    details: Map<String, Any> = emptyMap(),
+) : UnprocessableEntityException(describe(violations), details) {
     companion object {
         /** The problem `detail` for a list of violations; shared with the handler. */
         fun describe(violations: List<FieldViolation>): String {

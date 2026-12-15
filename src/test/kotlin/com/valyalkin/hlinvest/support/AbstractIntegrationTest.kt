@@ -37,8 +37,9 @@ abstract class AbstractIntegrationTest {
 
     @BeforeEach
     fun resetState() {
-        // Never `jobs`: it is reference data seeded by V2.
-        jdbcTemplate.execute("TRUNCATE users, job_runs")
+        // Never `jobs` or `fact_definitions`: reference data seeded by migrations. `companies`
+        // cascades to listings, ticker history, filings, facts, gaps and coverage.
+        jdbcTemplate.execute("TRUNCATE users, job_runs, companies CASCADE")
         wireMock.resetAll()
         wireMock.stubFor(get(JwtTestTokens.JWKS_PATH).willReturn(okJson(JwtTestTokens.jwksJson)))
     }

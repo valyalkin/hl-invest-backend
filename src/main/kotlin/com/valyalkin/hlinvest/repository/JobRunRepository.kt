@@ -81,5 +81,6 @@ class JobRunRepository(
             counts = RunCounts(getInt("records_fetched"), getInt("records_rejected"), getInt("records_written")),
             failureReason = getString("failure_reason"),
             workerVersion = getString("worker_version"),
+            ruleSetVersion = getString("rule_set_version"),
         )
 }

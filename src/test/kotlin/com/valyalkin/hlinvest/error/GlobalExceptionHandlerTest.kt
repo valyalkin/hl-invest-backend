@@ -144,6 +144,36 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    fun `an unknown company is a 404 with the company-not-found reason`() {
+        val id = java.util.UUID.fromString("0b6f2c1e-6a4d-4f0e-9a51-2d3c4b5a6f70")
+        val problem = handler.handleBusiness(CompanyNotFoundException(id), request)
+
+        assertThat(problem.status).isEqualTo(404)
+        assertThat(problem.type.toString()).isEqualTo("urn:problem:hl-invest:not-found")
+        assertThat(problem.detail).isEqualTo("Company $id was not found")
+        assertThat(problem.properties?.get("details"))
+            .isEqualTo(mapOf("reason" to "company-not-found", "resource" to "company", "companyId" to id))
+    }
+
+    @Test
+    fun `an as-of date in the future is a 422 naming asOf with its reason`() {
+        val problem =
+            handler.handleBusiness(
+                AsOfInFutureException(java.time.LocalDate.of(2027, 1, 1), java.time.LocalDate.of(2026, 12, 11)),
+                request,
+            )
+
+        assertThat(problem.status).isEqualTo(422)
+        assertThat(problem.type.toString()).isEqualTo("urn:problem:hl-invest:unprocessable-entity")
+        assertThat(problem.detail).isEqualTo("1 field is invalid: asOf")
+        assertThat(problem.errors()).containsExactly(
+            FieldViolation("#/asOf", "asOf", "PastOrPresent", "must be today or earlier"),
+        )
+        assertThat(problem.properties?.get("details"))
+            .isEqualTo(mapOf("reason" to "as-of-in-future", "asOf" to "2027-01-01", "today" to "2026-12-11"))
+    }
+
+    @Test
     fun `a conflict exception is a 409 carrying its reason`() {
         val problem =
             handler.handleBusiness(
