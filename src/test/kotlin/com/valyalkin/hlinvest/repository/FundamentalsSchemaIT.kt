@@ -61,15 +61,14 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
         val rows =
             jdbcTemplate.queryForList(
                 "SELECT name, display_name, stale_after::text AS stale_after, max_duration::text AS max_duration " +
-                    "FROM jobs WHERE name <> 'heartbeat' ORDER BY name",
+                    "FROM jobs WHERE name IN ('fundamentals-refresh', 'universe-refresh') ORDER BY name",
             )
 
         assertThat(rows.map { it["name"] }).containsExactly("fundamentals-refresh", "universe-refresh")
         assertThat(rows.map { it["display_name"] }).containsExactly("Fundamentals refresh", "Universe refresh")
-        assertThat(rows).allSatisfy({
-            assertThat(it["stale_after"]).isEqualTo("14 days")
-            assertThat(it["max_duration"]).isEqualTo("01:00:00")
-        })
+        assertThat(rows).allSatisfy({ assertThat(it["stale_after"]).isEqualTo("14 days") })
+        // V8 (003) raised fundamentals-refresh to 2 hours for the first per-class share count load.
+        assertThat(rows.map { it["max_duration"] }).containsExactly("02:00:00", "01:00:00")
         assertThat(column("job_runs", "rule_set_version")["is_nullable"]).isEqualTo("YES")
         assertThat(column("job_runs", "rule_set_version")["character_maximum_length"]).isEqualTo(48)
     }
@@ -571,10 +570,19 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
                             "scorecard_model cyclical fiscal_year_end public_float public_float_as_of " +
                             "public_float_source status inactive_reason inactive_since size_unknown " +
                             "below_retain_count first_seen_at last_evaluated_at universe_rules_version " +
-                            "latest_annual_accession facts_loaded_accession facts_loaded_rules_version facts_loaded_at",
+                            "latest_annual_accession facts_loaded_accession facts_loaded_rules_version " +
+                            "facts_loaded_at " +
+                            // Added by V7 (003).
+                            "size_measure size_below_since liquidity_below_since share_class_basis " +
+                            "class_facts_loaded_at",
                     ),
                 "listings" to
-                    words("id company_id exchange_mic ticker currency is_primary sec_order listed_from delisted_on"),
+                    words(
+                        "id company_id exchange_mic ticker currency is_primary sec_order listed_from delisted_on " +
+                            // Added by V7 (003).
+                            "security_type share_class_member share_class_label provider_symbol history_loaded_at " +
+                            "primary_reason",
+                    ),
                 "listing_ticker_history" to words("listing_id ticker valid_from valid_to"),
                 "fact_definitions" to
                     words(
@@ -586,7 +594,9 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
                     words(
                         "id company_id fact_key period_kind fiscal_year period_start period_end value unit " +
                             "currency concept is_fallback derived_from accession_number filed_on source " +
-                            "retrieved_at rules_version change_kind",
+                            "retrieved_at rules_version change_kind " +
+                            // Added by V7 (003).
+                            "share_class_basis",
                     ),
                 "fact_gaps" to
                     words(
@@ -603,7 +613,7 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
 
         private fun words(text: String): List<String> = text.split(" ")
 
-        /** Every key in docs/metrics.md of the spec repository (002). */
+        /** Every key in docs/metrics.md of the spec repository (002, plus 003's market measures). */
         val METRICS_KEYS =
             listOf(
                 // income statement
@@ -653,6 +663,14 @@ class FundamentalsSchemaIT : AbstractIntegrationTest() {
                 "noninterest_expense",
                 "real_estate_depreciation",
                 "gain_on_property_sales",
+                // market measures (003)
+                "latest_close",
+                "high_52w",
+                "drawdown",
+                "market_cap",
+                "enterprise_value",
+                "adtv",
+                "split_adjustment",
             )
     }
 }

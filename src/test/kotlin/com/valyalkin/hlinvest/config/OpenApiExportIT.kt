@@ -117,8 +117,12 @@ class OpenApiExportIT : AbstractIntegrationTest() {
                     "lastSuccessfulRun",
                 )
             }.jsonPath("$.components.schemas.JobRun.required.length()")
-            .isEqualTo(8)
-            .jsonPath("$.components.schemas.RunCounts.required.length()")
+            // 003 added outcomeDetail and providerCalls: always present, null when not applicable.
+            .isEqualTo(10)
+            .jsonPath("$.components.schemas.JobRun.properties.outcomeDetail.enum")
+            .value<List<String?>> {
+                assertThat(it).contains("BUDGET_REACHED", "NO_PROVIDER_KEY", "OVER_HALF_BUDGET")
+            }.jsonPath("$.components.schemas.RunCounts.required.length()")
             .isEqualTo(3)
             .jsonPath("$.components.schemas.PageMetadata.required.length()")
             .isEqualTo(4)

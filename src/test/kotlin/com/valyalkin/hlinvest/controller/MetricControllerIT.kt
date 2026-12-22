@@ -6,7 +6,8 @@ import org.junit.jupiter.api.Test
 
 /** 002 US4, `GET /api/v1/metrics`: the Metrics guide from `R__fact_definitions.sql`. */
 class MetricControllerIT : AbstractIntegrationTest() {
-    private val groups = listOf("INCOME_STATEMENT", "BALANCE_SHEET", "CASH_FLOW", "SHARES", "FINANCIALS", "REIT")
+    private val groups =
+        listOf("INCOME_STATEMENT", "BALANCE_SHEET", "CASH_FLOW", "SHARES", "FINANCIALS", "REIT", "MARKET")
 
     @Test
     fun `every definition on one default page, in group then sort order`() {

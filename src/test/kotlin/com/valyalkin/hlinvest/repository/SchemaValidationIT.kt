@@ -10,19 +10,19 @@ import org.springframework.dao.DataIntegrityViolationException
 import java.util.UUID
 
 /**
- * The context starting at all proves `ddl-auto: validate` accepts Flyway V1-V5 against the
+ * The context starting at all proves `ddl-auto: validate` accepts Flyway V1-V8 against the
  * entities. The rest pins 001 data-model.md's constraints to the database itself; the 002 tables
- * are pinned by [FundamentalsSchemaIT].
+ * are pinned by [FundamentalsSchemaIT] and the 003 tables by [MarketSchemaIT].
  */
 class SchemaValidationIT : AbstractIntegrationTest() {
     @Test
-    fun `V1 to V5 and the repeatable fact definitions applied cleanly`() {
+    fun `V1 to V8 and the repeatable fact definitions applied cleanly`() {
         val applied =
             jdbcTemplate.queryForList(
                 "SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank",
             )
 
-        assertThat(applied.map { it["version"] }).containsExactly("1", "2", "3", "4", "5", null)
+        assertThat(applied.map { it["version"] }).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", null)
         assertThat(applied.last()["script"]).isEqualTo("R__fact_definitions.sql")
         assertThat(applied).allSatisfy({ assertThat(it["success"]).isEqualTo(true) })
     }
@@ -127,6 +127,9 @@ class SchemaValidationIT : AbstractIntegrationTest() {
             "worker_version",
             // Added by V5 (002).
             "rule_set_version",
+            // Added by V8 (003).
+            "outcome_detail",
+            "provider_calls",
         )
         assertThat(columnsOf("job_runs").getValue("failure_reason")["character_maximum_length"]).isEqualTo(500)
         assertThat(constraintsOf("jobs")).contains(

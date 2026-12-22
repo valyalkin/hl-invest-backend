@@ -4,7 +4,11 @@ import com.valyalkin.hlinvest.support.AbstractIntegrationTest
 import com.valyalkin.hlinvest.support.JobRunFixtures
 import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.HEARTBEAT_ID
 import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.HEARTBEAT_INDEX
+import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.JOB_COUNT
+import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.PRICES_DAILY_ID
+import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.PRICES_DAILY_INDEX
 import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.UNIVERSE_REFRESH_ID
+import com.valyalkin.hlinvest.support.JobRunFixtures.Companion.UNIVERSE_REFRESH_INDEX
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -23,7 +27,7 @@ class JobControllerIT : AbstractIntegrationTest() {
             .isOk()
             .expectBody()
             .jsonPath("$.items.length()")
-            .isEqualTo(3)
+            .isEqualTo(JOB_COUNT)
             .jsonPath("$.items[$HEARTBEAT_INDEX].id")
             .isEqualTo(HEARTBEAT_ID)
             .jsonPath("$.items[$HEARTBEAT_INDEX].name")
@@ -43,7 +47,7 @@ class JobControllerIT : AbstractIntegrationTest() {
             .jsonPath("$.page.size")
             .isEqualTo(20)
             .jsonPath("$.page.totalElements")
-            .isEqualTo(3)
+            .isEqualTo(JOB_COUNT)
             .jsonPath("$.page.totalPages")
             .isEqualTo(1)
     }
@@ -91,7 +95,7 @@ class JobControllerIT : AbstractIntegrationTest() {
             .isOk()
             .expectBody()
             .jsonPath("$.items[*].name")
-            .isEqualTo(listOf("fundamentals-refresh", "heartbeat", "universe-refresh"))
+            .isEqualTo(listOf("fundamentals-refresh", "fx-daily", "heartbeat", "prices-daily", "universe-refresh"))
             .jsonPath("$.items[0].displayName")
             .isEqualTo("Fundamentals refresh")
             .jsonPath("$.items[0].staleAfter")
@@ -100,12 +104,49 @@ class JobControllerIT : AbstractIntegrationTest() {
             .isEmpty()
             .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.ruleSetVersion")
             .isEmpty()
-            .jsonPath("$.items[2].id")
+            .jsonPath("$.items[$UNIVERSE_REFRESH_INDEX].id")
             .isEqualTo(UNIVERSE_REFRESH_ID)
-            .jsonPath("$.items[2].latestRun.id")
+            .jsonPath("$.items[$UNIVERSE_REFRESH_INDEX].latestRun.id")
             .isEqualTo(run.toString())
-            .jsonPath("$.items[2].latestRun.ruleSetVersion")
+            .jsonPath("$.items[$UNIVERSE_REFRESH_INDEX].latestRun.ruleSetVersion")
             .isEqualTo("universe-rules@1.0.0")
+    }
+
+    @Test
+    fun `a budget-reached run is shown as succeeded with its detail and an old run has nulls`() {
+        val run =
+            fixtures.insert(
+                "SUCCEEDED",
+                now.minus(Duration.ofHours(1)),
+                job = "prices-daily",
+                ruleSetVersion = "market-rules@1.0.0",
+                outcomeDetail = "BUDGET_REACHED",
+                providerCalls = 9000,
+            )
+        fixtures.insert("SUCCEEDED", now.minus(Duration.ofHours(2)))
+
+        getJson(alice, "/api/v1/jobs")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].id")
+            .isEqualTo(PRICES_DAILY_ID)
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].staleAfter")
+            .isEqualTo("PT96H")
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].latestRun.id")
+            .isEqualTo(run.toString())
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].latestRun.status")
+            .isEqualTo("SUCCEEDED")
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].latestRun.outcomeDetail")
+            .isEqualTo("BUDGET_REACHED")
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].latestRun.providerCalls")
+            .isEqualTo(9000)
+            .jsonPath("$.items[$PRICES_DAILY_INDEX].lastSuccessfulRun.id")
+            .isEqualTo(run.toString())
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.outcomeDetail")
+            .isEmpty()
+            .jsonPath("$.items[$HEARTBEAT_INDEX].latestRun.providerCalls")
+            .isEmpty()
     }
 
     @Test

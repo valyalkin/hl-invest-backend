@@ -750,6 +750,7 @@ components:
           - SHARES
           - FINANCIALS
           - REIT
+          - MARKET
         sortOrder:
           type: integer
           format: int32
@@ -775,6 +776,8 @@ components:
           - MONEY
           - SHARES
           - PER_SHARE
+          - PRICE
+          - RATIO
         optional:
           type: boolean
       required:
@@ -885,12 +888,35 @@ components:
             files (heartbeat)
           example: universe-rules@1.0.0
           maxLength: 48
+        outcomeDetail:
+          type:
+          - string
+          - "null"
+          description: "Why a `SUCCEEDED` run stopped early or warned: the call budget\
+            \ ran out (`BUDGET_REACHED`, the next run continues), no provider key\
+            \ (`NO_PROVIDER_KEY`), or a daily run spent more than half the budget\
+            \ (`OVER_HALF_BUDGET`). Null otherwise"
+          enum:
+          - BUDGET_REACHED
+          - NO_PROVIDER_KEY
+          - OVER_HALF_BUDGET
+        providerCalls:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Calls charged by a paid data provider; null for jobs that make
+            none
+          example: 700
+          minimum: 0
       required:
       - counts
       - durationMs
       - failureReason
       - finishedAt
       - id
+      - outcomeDetail
+      - providerCalls
       - startedAt
       - status
       - workerVersion
