@@ -208,6 +208,68 @@ examples:
         size: 50
         totalElements: 1
         totalPages: 1
+  MarketMeasuresAlphabet:
+    value:
+      companyId: 7c1e0a52-55a4-4e7b-9a0c-1b2d3e4f5a6b
+      asOf: '2026-12-17'
+      tradeDate: '2026-12-17'
+      listings:
+      - listingId: 1a2b3c4d-0000-4000-8000-000000000001
+        security: {exchange: XNAS, ticker: GOOGL}
+        primary: true
+        tradeDate: '2026-12-17'
+        close: {amount: '301.120000', currency: USD}
+        drawdown: '-0.082310'
+        high52w: {amount: '328.130000', currency: USD}
+        high52wDate: '2026-10-30'
+        highWindow: FULL
+        adtv: {amount: '6120000000.00', currency: USD}
+        rulesVersion: market-rules@1.0.0
+      - listingId: 1a2b3c4d-0000-4000-8000-000000000002
+        security: {exchange: XNAS, ticker: GOOG}
+        primary: false
+        tradeDate: '2026-12-17'
+        close: {amount: '302.410000', currency: USD}
+        drawdown: '-0.081950'
+        high52w: {amount: '329.420000', currency: USD}
+        high52wDate: '2026-10-30'
+        highWindow: FULL
+        adtv: {amount: '4880000000.00', currency: USD}
+        rulesVersion: market-rules@1.0.0
+      marketCap: {amount: '3655210000000.00', currency: USD}
+      marketCapPartial: false
+      missingClasses: []
+      sharesAsOf: '2026-01-27'
+      enterpriseValue:
+        status: VALUE
+        value: {amount: '3617410000000.00', currency: USD}
+        reason: null
+        totalDebt: {amount: '57800000000.00', currency: USD}
+        cash: {amount: '95600000000.00', currency: USD}
+        debtFiscalYear: 2025
+        cashFiscalYear: 2025
+        note: Excludes operating leases, preferred equity and minority interests
+      stale: false
+      rulesVersion: market-rules@1.0.0
+      note: null
+  PriceSeriesApple:
+    value:
+      listingId: 9f8e7d6c-0000-4000-8000-0000000000aa
+      security: {exchange: XNAS, ticker: AAPL}
+      currency: USD
+      basis: ADJUSTED
+      basisDate: '2020-12-31'
+      range: 1Y
+      points:
+      - {date: '2020-08-28', close: '124.807500'}
+      - {date: '2020-08-31', close: '129.040000'}
+      splits:
+      - {effectiveDate: '2020-08-31', ratio: '4:1'}
+      high52w: '143.160000'
+      high52wDate: '2020-12-28'
+      excludedBars: 0
+      source: EODHD
+      retrievedAt: '2026-12-18T01:42:10Z'
 responses:
   BadRequest:
     description: An invalid query parameter (for example `size` above its cap or a negative `page`)
@@ -272,6 +334,27 @@ responses:
             reason: company-not-found
             resource: company
             companyId: 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+  ListingNotFound:
+    description: No listing with this id
+    headers:
+      X-Request-Id:
+        $ref: '#/components/headers/X-Request-Id'
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/components/schemas/Problem'
+        example:
+          type: urn:problem:hl-invest:not-found
+          title: Not Found
+          status: 404
+          detail: Listing 9f8e7d6c-0000-4000-8000-0000000000aa was not found
+          instance: /api/v1/listings/9f8e7d6c-0000-4000-8000-0000000000aa/prices
+          timestamp: '2026-12-22T09:15:00Z'
+          traceId: 4be0baf6ee174255
+          details:
+            reason: listing-not-found
+            resource: listing
+            listingId: 9f8e7d6c-0000-4000-8000-0000000000aa
   AsOfInFuture:
     description: '`asOf` is after today'
     headers:

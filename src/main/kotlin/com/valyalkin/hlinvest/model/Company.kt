@@ -57,6 +57,8 @@ data class CompanySummary(
     val sizeBuffer: Boolean,
     /** Distinct fiscal years with an annual fact; null before the first fundamentals load. */
     val yearsAvailable: Int?,
+    /** The latest market measures (003); null before prices are loaded. */
+    val market: MarketLatest? = null,
 )
 
 enum class CompanySort(
@@ -66,6 +68,12 @@ enum class CompanySort(
     NAME_DESC("name,desc"),
     FLOAT_DESC("publicFloat,desc"),
     FLOAT_ASC("publicFloat,asc"),
+    DRAWDOWN_ASC("drawdown,asc"),
+    DRAWDOWN_DESC("drawdown,desc"),
+    MARKET_CAP_DESC("marketCap,desc"),
+    MARKET_CAP_ASC("marketCap,asc"),
+    EV_DESC("enterpriseValue,desc"),
+    EV_ASC("enterpriseValue,asc"),
     ;
 
     companion object {

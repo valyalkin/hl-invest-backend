@@ -30,6 +30,7 @@ fun CompanySummary.toResponse(): CompanySummaryResponse =
         status = company.status,
         inactiveReason = company.inactiveReason,
         inactiveSince = company.inactiveSince,
+        market = market?.toResponse(),
     )
 
 fun Page<CompanySummary>.toCompanyPage(): CompanySummaryPageResponse =
@@ -69,6 +70,7 @@ fun CompanyDetail.toResponse(): CompanyDetailResponse {
         status = list.status,
         inactiveReason = list.inactiveReason,
         inactiveSince = list.inactiveSince,
+        market = list.market,
         listingDetails = listingDetails.map { it.toResponse() },
         formerNames = formerNames,
         country = country,

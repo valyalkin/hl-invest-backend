@@ -69,6 +69,11 @@ data class CompanySummaryResponse(
     val inactiveReason: InactiveReason?,
     @field:Schema(types = ["string", "null"], format = "date")
     val inactiveSince: LocalDate?,
+    @field:Schema(
+        oneOf = [MarketSnapshotResponse::class, Void::class],
+        description = "Latest market measures (003); null before prices are loaded",
+    )
+    val market: MarketSnapshotResponse?,
 )
 
 @Schema(name = "CompanySummaryPage", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)

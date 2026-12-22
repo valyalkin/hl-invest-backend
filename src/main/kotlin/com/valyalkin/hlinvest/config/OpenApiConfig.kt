@@ -23,7 +23,7 @@ class OpenApiConfig {
             .info(
                 Info()
                     .title("HL Invest API")
-                    .version("1.0.0")
+                    .version("1.2.0")
                     .description(DESCRIPTION),
             )
             // Relative, so the exported contract does not change with the test's random port.
@@ -37,6 +37,9 @@ class OpenApiConfig {
                     Tag()
                         .name(TAG_COMPANIES)
                         .description("The US company universe (shared data, read-only to users)"),
+                    Tag()
+                        .name(TAG_MARKET)
+                        .description("Prices, drawdown, market cap and enterprise value (shared data, read-only)"),
                     Tag()
                         .name(TAG_METRICS)
                         .description("Plain-language definitions of every financial fact (the Metrics guide)"),
@@ -102,6 +105,13 @@ class OpenApiConfig {
                 "FactGapCount",
                 "CoverageCompany",
                 "CoverageCompanyPage",
+                "MarketSnapshot",
+                "EnterpriseValue",
+                "ListingMeasures",
+                "CompanyMarketMeasures",
+                "SplitEvent",
+                "PricePoint",
+                "PriceSeries",
             )
 
         /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
@@ -118,6 +128,7 @@ class OpenApiConfig {
                         "yearsAvailable",
                         "inactiveReason",
                         "inactiveSince",
+                        "market",
                     ),
                 "CompanyDetail" to
                     setOf(
@@ -134,6 +145,7 @@ class OpenApiConfig {
                         "factRulesVersion",
                         "factsLoadedAt",
                         "secFilingsUrl",
+                        "market",
                     ),
                 "Listing" to setOf("delistedOn"),
                 "FactValue" to setOf("currency", "derivedFrom"),
@@ -150,6 +162,7 @@ class OpenApiConfig {
         const val TAG_OPERATIONS = "Operations"
         const val TAG_JOBS = "Jobs"
         const val TAG_COMPANIES = "Companies"
+        const val TAG_MARKET = "Market"
         const val TAG_METRICS = "Metrics"
         const val TAG_COVERAGE = "Coverage"
         const val PROBLEM_SCHEMA = "Problem"

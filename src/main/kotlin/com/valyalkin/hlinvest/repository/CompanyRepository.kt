@@ -38,8 +38,10 @@ class CompanyRepository(
     ): List<Company> {
         val where = Where.of(filter)
         return jdbc
-            .sql("SELECT c.* FROM companies c WHERE ${where.sql} ORDER BY ${orderBy(sort)} LIMIT :limit OFFSET :offset")
-            .params(where.params + mapOf("limit" to limit, "offset" to offset))
+            .sql(
+                "SELECT c.* FROM companies c LEFT JOIN company_market_latest m ON m.company_id = c.id " +
+                    "WHERE ${where.sql} ORDER BY ${orderBy(sort)} LIMIT :limit OFFSET :offset",
+            ).params(where.params + mapOf("limit" to limit, "offset" to offset))
             .query { rs, _ -> rs.toCompany() }
             .list()
     }
@@ -52,6 +54,13 @@ class CompanyRepository(
             .query(Long::class.java)
             .single()
     }
+
+    fun exists(id: UUID): Boolean =
+        jdbc
+            .sql("SELECT EXISTS (SELECT 1 FROM companies WHERE id = :id)")
+            .param("id", id)
+            .query(Boolean::class.java)
+            .single()
 
     fun findById(id: UUID): CompanyRecord? =
         jdbc
@@ -186,9 +195,25 @@ class CompanyRepository(
     private fun orderBy(sort: CompanySort): String =
         when (sort) {
             CompanySort.NAME_ASC -> "lower(c.name) ASC, c.id"
+
             CompanySort.NAME_DESC -> "lower(c.name) DESC, c.id"
+
             CompanySort.FLOAT_DESC -> "c.public_float DESC NULLS LAST, lower(c.name), c.id"
+
             CompanySort.FLOAT_ASC -> "c.public_float ASC NULLS LAST, lower(c.name), c.id"
+
+            // 003: market columns from company_market_latest; a company without a value comes last.
+            CompanySort.DRAWDOWN_ASC -> "m.drawdown ASC NULLS LAST, lower(c.name), c.id"
+
+            CompanySort.DRAWDOWN_DESC -> "m.drawdown DESC NULLS LAST, lower(c.name), c.id"
+
+            CompanySort.MARKET_CAP_DESC -> "m.market_cap DESC NULLS LAST, lower(c.name), c.id"
+
+            CompanySort.MARKET_CAP_ASC -> "m.market_cap ASC NULLS LAST, lower(c.name), c.id"
+
+            CompanySort.EV_DESC -> "m.enterprise_value DESC NULLS LAST, lower(c.name), c.id"
+
+            CompanySort.EV_ASC -> "m.enterprise_value ASC NULLS LAST, lower(c.name), c.id"
         }
 
     private fun ResultSet.toCompany(): Company {

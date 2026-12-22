@@ -89,12 +89,16 @@ class CompanyController(
             schema =
                 Schema(
                     type = "string",
-                    allowableValues = ["name,asc", "name,desc", "publicFloat,desc", "publicFloat,asc"],
+                    allowableValues = [
+                        "name,asc", "name,desc", "publicFloat,desc", "publicFloat,asc", "drawdown,asc",
+                        "drawdown,desc", "marketCap,desc", "marketCap,asc", "enterpriseValue,desc",
+                        "enterpriseValue,asc",
+                    ],
                     defaultValue = "name,asc",
                 ),
         )
         @RequestParam(defaultValue = "name,asc")
-        @Pattern(regexp = SORT_PATTERN, message = "must be one of name,asc name,desc publicFloat,desc publicFloat,asc")
+        @Pattern(regexp = SORT_PATTERN, message = SORT_MESSAGE)
         sort: String,
         @Parameter(description = "Zero-based page index")
         @RequestParam(defaultValue = "0")
@@ -174,7 +178,12 @@ class CompanyController(
         const val BASE_PATH: String = "/api/v1/companies"
         private const val MAX_PAGE = 100L
         private const val MAX_QUERY = 64
-        private const val SORT_PATTERN = "name,asc|name,desc|publicFloat,desc|publicFloat,asc"
+        private const val SORT_PATTERN =
+            "name,asc|name,desc|publicFloat,desc|publicFloat,asc|drawdown,asc|drawdown,desc|marketCap,desc|" +
+                "marketCap,asc|enterpriseValue,desc|enterpriseValue,asc"
+        private const val SORT_MESSAGE =
+            "must be one of name,asc name,desc publicFloat,desc publicFloat,asc drawdown,asc drawdown,desc " +
+                "marketCap,desc marketCap,asc enterpriseValue,desc enterpriseValue,asc"
 
         private const val GET_FACTS =
             "Every fact value is the latest one filed on or before `asOf` (default: today), so `asOf` " +
@@ -184,7 +193,9 @@ class CompanyController(
                 "newest first. Fact keys refer to `/api/v1/metrics`."
 
         private const val LIST_COMPANIES =
-            "Paginated. Defaults to active companies sorted by name. `q` matches, case-insensitively, " +
-                "part of the company name, a current ticker or a former ticker."
+            "Paginated. Defaults to active companies sorted by name, never by drawdown (003 FR-020). `q` " +
+                "matches, case-insensitively, part of the company name, a current ticker or a former ticker. " +
+                "Every item carries `market` (null before prices are loaded); items without the sorted value " +
+                "come last."
     }
 }

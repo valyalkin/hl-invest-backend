@@ -5,7 +5,7 @@ info:
     Backend for HL Invest, an investment decision-support app. Every business endpoint is
     versioned under `/api/v{N}` and requires an Auth0 access token for the HL Invest API audience. Every error is RFC 9457
     `application/problem+json` with a stable `type` URN and a `traceId`.
-  version: 1.0.0
+  version: 1.2.0
 servers:
 - url: /
   description: Same host as the web app; the backend serves /api
@@ -19,6 +19,8 @@ tags:
     \ to users)"
 - name: Companies
   description: "The US company universe (shared data, read-only to users)"
+- name: Market
+  description: "Prices, drawdown, market cap and enterprise value (shared data, read-only)"
 - name: Metrics
   description: Plain-language definitions of every financial fact (the Metrics guide)
 - name: Coverage
@@ -163,6 +165,79 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/listings/{listingId}/prices:
+    get:
+      tags:
+      - Market
+      summary: Daily closing prices of one listing for a chart
+      description: "Valid bars only (bars that failed a check are left out and counted\
+        \ in `excludedBars`). `basis=ADJUSTED` puts every close on the share basis\
+        \ of `asOf` using the splits effective by then; `AS_TRADED` returns prices\
+        \ as printed. A bounded resource, not a paginated collection: the points of\
+        \ one chart, capped by `range` (at most 6,000)."
+      operationId: getListingPrices
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: range
+        in: query
+        required: false
+        schema:
+          type: string
+          default: 1Y
+          enum:
+          - 1Y
+          - 5Y
+          - 10Y
+          - MAX
+          pattern: 1Y|5Y|10Y|MAX
+      - name: basis
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ADJUSTED
+          enum:
+          - ADJUSTED
+          - AS_TRADED
+      - name: asOf
+        in: query
+        description: Basis and end date of the series (not in the future)
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2020-12-31
+      responses:
+        "200":
+          description: The series
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceSeries"
+              examples:
+                apple:
+                  $ref: "#/components/examples/PriceSeriesApple"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ListingNotFound"
+        "422":
+          $ref: "#/components/responses/AsOfInFuture"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -368,9 +443,10 @@ paths:
       tags:
       - Companies
       summary: List companies in the universe
-      description: "Paginated. Defaults to active companies sorted by name. `q` matches,\
-        \ case-insensitively, part of the company name, a current ticker or a former\
-        \ ticker."
+      description: "Paginated. Defaults to active companies sorted by name, never\
+        \ by drawdown (003 FR-020). `q` matches, case-insensitively, part of the company\
+        \ name, a current ticker or a former ticker. Every item carries `market` (null\
+        \ before prices are loaded); items without the sorted value come last."
       operationId: listCompanies
       parameters:
       - name: q
@@ -414,7 +490,13 @@ paths:
           - "name,desc"
           - "publicFloat,desc"
           - "publicFloat,asc"
-          pattern: "name,asc|name,desc|publicFloat,desc|publicFloat,asc"
+          - "drawdown,asc"
+          - "drawdown,desc"
+          - "marketCap,desc"
+          - "marketCap,asc"
+          - "enterpriseValue,desc"
+          - "enterpriseValue,asc"
+          pattern: "name,asc|name,desc|publicFloat,desc|publicFloat,asc|drawdown,asc|drawdown,desc|marketCap,desc|marketCap,asc|enterpriseValue,desc|enterpriseValue,asc"
       - name: page
         in: query
         description: Zero-based page index
@@ -486,6 +568,58 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/CompanyNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/companies/{companyId}/market-measures:
+    get:
+      tags:
+      - Market
+      summary: "Price, drawdown, market cap and EV of a company on a trading day"
+      description: "The stored measures for the latest trading day on or before `asOf`\
+        \ (default: today): what the system showed then (FR-007a). Prices are taken\
+        \ by trading date; `note` says so when `asOf` is in the past. One entry per\
+        \ live listing, primary first. `stale` is true when the last valid price is\
+        \ more than 3 trading days old."
+      operationId: getCompanyMarketMeasures
+      parameters:
+      - name: companyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: asOf
+        in: query
+        description: Trading date to look back to (not in the future)
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2020-03-23
+      responses:
+        "200":
+          description: The snapshot
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyMarketMeasures"
+              examples:
+                alphabet:
+                  $ref: "#/components/examples/MarketMeasuresAlphabet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/CompanyNotFound"
+        "422":
+          $ref: "#/components/responses/AsOfInFuture"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -833,6 +967,121 @@ components:
       - size
       - totalElements
       - totalPages
+    PricePoint:
+      type: object
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        close:
+          type: string
+          example: "129.040000"
+          pattern: ^\d+(\.\d+)?$
+      required:
+      - close
+      - date
+    PriceSeries:
+      type: object
+      additionalProperties: false
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        security:
+          $ref: "#/components/schemas/Security"
+        currency:
+          type: string
+          example: USD
+        basis:
+          type: string
+          enum:
+          - ADJUSTED
+          - AS_TRADED
+        basisDate:
+          type: string
+          format: date
+        range:
+          type: string
+          enum:
+          - 1Y
+          - 5Y
+          - 10Y
+          - MAX
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePoint"
+          maxLength: 6000
+        splits:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitEvent"
+        high52w:
+          type:
+          - string
+          - "null"
+        high52wDate:
+          type:
+          - string
+          - "null"
+          format: date
+        excludedBars:
+          type: integer
+          format: int32
+          minimum: 0
+        source:
+          type: string
+          enum:
+          - EODHD
+        retrievedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - basis
+      - basisDate
+      - currency
+      - excludedBars
+      - high52w
+      - high52wDate
+      - listingId
+      - points
+      - range
+      - retrievedAt
+      - security
+      - source
+      - splits
+    Security:
+      type: object
+      additionalProperties: false
+      properties:
+        exchange:
+          type: string
+          $ref: "#/components/schemas/ExchangeMic"
+          enum:
+          - XNYS
+          - XNAS
+        ticker:
+          type: string
+          example: AAPL
+      required:
+      - exchange
+      - ticker
+    SplitEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        ratio:
+          type: string
+          example: 4:1
+      required:
+      - effectiveDate
+      - ratio
     JobRun:
       type: object
       additionalProperties: false
@@ -1138,22 +1387,6 @@ components:
       required:
       - items
       - page
-    Security:
-      type: object
-      additionalProperties: false
-      properties:
-        exchange:
-          type: string
-          $ref: "#/components/schemas/ExchangeMic"
-          enum:
-          - XNYS
-          - XNAS
-        ticker:
-          type: string
-          example: AAPL
-      required:
-      - exchange
-      - ticker
     CompanySummary:
       type: object
       additionalProperties: false
@@ -1234,6 +1467,11 @@ components:
           - string
           - "null"
           format: date
+        market:
+          description: Latest market measures (003); null before prices are loaded
+          oneOf:
+          - $ref: "#/components/schemas/MarketSnapshot"
+          - type: "null"
       required:
       - cik
       - cyclical
@@ -1272,6 +1510,128 @@ components:
       required:
       - amount
       - currency
+    MarketSnapshot:
+      type: object
+      additionalProperties: false
+      description: Latest market measures of a company (primary listing)
+      properties:
+        tradeDate:
+          type: string
+          format: date
+        close:
+          $ref: "#/components/schemas/Money"
+        drawdown:
+          type: string
+          description: "Decimal fraction, e.g. -0.321456 for -32.15%"
+          pattern: ^-?\d+(\.\d+)?$
+        high52w:
+          $ref: "#/components/schemas/Money"
+        high52wDate:
+          type: string
+          format: date
+        highWindow:
+          type: string
+          enum:
+          - FULL
+          - SINCE_LISTING
+        marketCap:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        marketCapPartial:
+          type: boolean
+        enterpriseValue:
+          $ref: "#/components/schemas/EnterpriseValue"
+        adtv:
+          description: "Typical daily traded value: median of close x volume, 63 trading\
+            \ days"
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        stale:
+          type: boolean
+          description: Last valid price more than 3 trading days old
+        source:
+          type: string
+          enum:
+          - EODHD
+        retrievedAt:
+          type: string
+          format: date-time
+        rulesVersion:
+          type:
+          - string
+          - "null"
+          example: market-rules@1.0.0
+      required:
+      - adtv
+      - close
+      - drawdown
+      - enterpriseValue
+      - high52w
+      - high52wDate
+      - highWindow
+      - marketCap
+      - marketCapPartial
+      - retrievedAt
+      - rulesVersion
+      - source
+      - stale
+      - tradeDate
+    EnterpriseValue:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - VALUE
+          - UNAVAILABLE
+          - NOT_MEANINGFUL
+        value:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        reason:
+          type:
+          - string
+          - "null"
+          enum:
+          - NO_TOTAL_DEBT
+          - NO_CASH
+          - NO_MARKET_CAP
+          - BANK
+          - INSURANCE
+        totalDebt:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        cash:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        debtFiscalYear:
+          type:
+          - integer
+          - "null"
+          format: int32
+        cashFiscalYear:
+          type:
+          - integer
+          - "null"
+          format: int32
+        note:
+          type: string
+          example: "Excludes operating leases, preferred equity and minority interests"
+      required:
+      - cash
+      - cashFiscalYear
+      - debtFiscalYear
+      - note
+      - reason
+      - status
+      - totalDebt
+      - value
     CompanyDetail:
       type: object
       additionalProperties: false
@@ -1345,6 +1705,10 @@ components:
           - string
           - "null"
           format: date
+        market:
+          oneOf:
+          - $ref: "#/components/schemas/MarketSnapshot"
+          - type: "null"
         listingDetails:
           type: array
           items:
@@ -1457,6 +1821,118 @@ components:
       - listedFrom
       - primary
       - security
+    CompanyMarketMeasures:
+      type: object
+      additionalProperties: false
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        asOf:
+          type: string
+          format: date
+        tradeDate:
+          type:
+          - string
+          - "null"
+          format: date
+          description: Null when no measures exist on or before asOf
+        listings:
+          type: array
+          description: "One entry per live listing, primary first"
+          items:
+            $ref: "#/components/schemas/ListingMeasures"
+        marketCap:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        marketCapPartial:
+          type: boolean
+        missingClasses:
+          type: array
+          items:
+            type: string
+        sharesAsOf:
+          type:
+          - string
+          - "null"
+          format: date
+        enterpriseValue:
+          oneOf:
+          - $ref: "#/components/schemas/EnterpriseValue"
+          - type: "null"
+        stale:
+          type: boolean
+        rulesVersion:
+          type:
+          - string
+          - "null"
+        note:
+          type:
+          - string
+          - "null"
+          example: Prices by trading date; may include later provider corrections
+      required:
+      - asOf
+      - companyId
+      - enterpriseValue
+      - listings
+      - marketCap
+      - marketCapPartial
+      - missingClasses
+      - note
+      - rulesVersion
+      - sharesAsOf
+      - stale
+      - tradeDate
+    ListingMeasures:
+      type: object
+      additionalProperties: false
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        security:
+          $ref: "#/components/schemas/Security"
+        primary:
+          type: boolean
+        tradeDate:
+          type: string
+          format: date
+        close:
+          $ref: "#/components/schemas/Money"
+        drawdown:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+        high52w:
+          $ref: "#/components/schemas/Money"
+        high52wDate:
+          type: string
+          format: date
+        highWindow:
+          type: string
+          enum:
+          - FULL
+          - SINCE_LISTING
+        adtv:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        rulesVersion:
+          type: string
+          example: market-rules@1.0.0
+      required:
+      - adtv
+      - close
+      - drawdown
+      - high52w
+      - high52wDate
+      - highWindow
+      - listingId
+      - primary
+      - rulesVersion
+      - security
+      - tradeDate
     FactCell:
       type: object
       additionalProperties: false
@@ -1748,6 +2224,27 @@ components:
               reason: company-not-found
               resource: company
               companyId: 6b1f0c52-7d0e-4f4a-9c55-2f2a8a1d3e10
+    ListingNotFound:
+      description: No listing with this id
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: urn:problem:hl-invest:not-found
+            title: Not Found
+            status: 404
+            detail: Listing 9f8e7d6c-0000-4000-8000-0000000000aa was not found
+            instance: /api/v1/listings/9f8e7d6c-0000-4000-8000-0000000000aa/prices
+            timestamp: 2026-12-22T09:15:00Z
+            traceId: 4be0baf6ee174255
+            details:
+              reason: listing-not-found
+              resource: listing
+              listingId: 9f8e7d6c-0000-4000-8000-0000000000aa
     AsOfInFuture:
       description: '`asOf` is after today'
       headers:
@@ -2038,6 +2535,97 @@ components:
           size: 50
           totalElements: 1
           totalPages: 1
+    MarketMeasuresAlphabet:
+      value:
+        companyId: 7c1e0a52-55a4-4e7b-9a0c-1b2d3e4f5a6b
+        asOf: 2026-12-17
+        tradeDate: 2026-12-17
+        listings:
+        - listingId: 1a2b3c4d-0000-4000-8000-000000000001
+          security:
+            exchange: XNAS
+            ticker: GOOGL
+          primary: true
+          tradeDate: 2026-12-17
+          close:
+            amount: "301.120000"
+            currency: USD
+          drawdown: "-0.082310"
+          high52w:
+            amount: "328.130000"
+            currency: USD
+          high52wDate: 2026-10-30
+          highWindow: FULL
+          adtv:
+            amount: "6120000000.00"
+            currency: USD
+          rulesVersion: market-rules@1.0.0
+        - listingId: 1a2b3c4d-0000-4000-8000-000000000002
+          security:
+            exchange: XNAS
+            ticker: GOOG
+          primary: false
+          tradeDate: 2026-12-17
+          close:
+            amount: "302.410000"
+            currency: USD
+          drawdown: "-0.081950"
+          high52w:
+            amount: "329.420000"
+            currency: USD
+          high52wDate: 2026-10-30
+          highWindow: FULL
+          adtv:
+            amount: "4880000000.00"
+            currency: USD
+          rulesVersion: market-rules@1.0.0
+        marketCap:
+          amount: "3655210000000.00"
+          currency: USD
+        marketCapPartial: false
+        missingClasses: []
+        sharesAsOf: 2026-01-27
+        enterpriseValue:
+          status: VALUE
+          value:
+            amount: "3617410000000.00"
+            currency: USD
+          reason: null
+          totalDebt:
+            amount: "57800000000.00"
+            currency: USD
+          cash:
+            amount: "95600000000.00"
+            currency: USD
+          debtFiscalYear: 2025
+          cashFiscalYear: 2025
+          note: "Excludes operating leases, preferred equity and minority interests"
+        stale: false
+        rulesVersion: market-rules@1.0.0
+        note: null
+    PriceSeriesApple:
+      value:
+        listingId: 9f8e7d6c-0000-4000-8000-0000000000aa
+        security:
+          exchange: XNAS
+          ticker: AAPL
+        currency: USD
+        basis: ADJUSTED
+        basisDate: 2020-12-31
+        range: 1Y
+        points:
+        - date: 2020-08-28
+          close: "124.807500"
+        - date: 2020-08-31
+          close: "129.040000"
+        splits:
+        - effectiveDate: 2020-08-31
+          ratio: 4:1
+        high52w: "143.160000"
+        high52wDate: 2020-12-28
+        excludedBars: 0
+        source: EODHD
+        retrievedAt: 2026-12-18T01:42:10Z
   headers:
     X-Request-Id:
       description: Trace reference for this request; equals `traceId` in any problem

@@ -59,6 +59,8 @@ data class CompanyDetailResponse(
     val inactiveReason: InactiveReason?,
     @field:Schema(types = ["string", "null"], format = "date")
     val inactiveSince: LocalDate?,
+    @field:Schema(oneOf = [MarketSnapshotResponse::class, Void::class])
+    val market: MarketSnapshotResponse?,
     val listingDetails: List<ListingResponse>,
     val formerNames: List<String>,
     @field:Schema(example = "US")
