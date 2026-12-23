@@ -2364,6 +2364,24 @@ components:
           - SPLIT
         filing:
           $ref: "#/components/schemas/FilingRef"
+        adjustedValue:
+          type:
+          - string
+          - "null"
+          description: "Share facts only: the value on the share basis of asOf; null\
+            \ when no split applies"
+          pattern: ^-?\d+(\.\d+)?$
+        splitsApplied:
+          type: array
+          description: "Splits of the basis class with filed date < effective <= asOf,\
+            \ oldest first"
+          items:
+            $ref: "#/components/schemas/SplitEvent"
+        shareClassBasis:
+          type:
+          - string
+          - "null"
+          example: Class A equivalents
       required:
       - changeKind
       - concept

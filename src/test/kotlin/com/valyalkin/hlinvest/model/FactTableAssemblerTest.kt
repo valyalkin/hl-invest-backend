@@ -85,6 +85,21 @@ class FactTableAssemblerTest {
     }
 
     @Test
+    fun `a per-class value replaces the estimate from the same filing`() {
+        val estimate = value("diluted_shares", 2026, "1900000000", "v26", "2026-11-05").copy(fallback = true)
+        val perClass =
+            value("diluted_shares", 2026, "1907000000", "v26", "2026-11-05")
+                .copy(shareClassBasis = "Class A equivalents")
+        val reported = value("diluted_shares", 2025, "1950000000", "v25", "2025-11-06")
+
+        val cells = assemble(listOf(perClass, estimate, reported)).rows.single().cells
+
+        assertThat(cells[0].current).isEqualTo(perClass)
+        assertThat(cells[0].history).isEmpty()
+        assertThat(cells[1].current).isEqualTo(reported)
+    }
+
+    @Test
     fun `the latest filed row is current and earlier rows are history oldest first`() {
         val table =
             assemble(

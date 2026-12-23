@@ -161,6 +161,51 @@ class FactControllerIT : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `a share count filed before a split gets its value on today's basis, as filed unchanged`() {
+        fixtures.seedShareBasis()
+        val table = facts(company = fixtures.nvidia)
+
+        val fy2024 = table.cell("diluted_shares", 2024).map("current")
+        assertThat(fy2024["value"]).isEqualTo("2494000000")
+        assertThat(fy2024["adjustedValue"]).isEqualTo("24940000000")
+        assertThat(fy2024.list("splitsApplied")).containsExactly(
+            mapOf(
+                "effectiveDate" to "2024-06-10",
+                "ratio" to "10:1",
+            ),
+        )
+        // Filed after the split: already on the new basis.
+        val fy2025 = table.cell("diluted_shares", 2025).map("current")
+        assertThat(fy2025["adjustedValue"]).isNull()
+        assertThat(fy2025.list("splitsApplied")).isEmpty()
+        // Money is never split-adjusted.
+        val revenue = table.cell("revenue", 2023).map("current")
+        assertThat(revenue["adjustedValue"]).isNull()
+        assertThat(revenue.list("splitsApplied")).isEmpty()
+    }
+
+    @Test
+    fun `as known on a date before the split the old basis returns`() {
+        fixtures.seedShareBasis()
+        val fy2024 = facts("?asOf=2024-01-01", company = fixtures.nvidia).cell("diluted_shares", 2023).map("current")
+
+        assertThat(fy2024["value"]).isEqualTo("2507000000")
+        assertThat(fy2024["adjustedValue"]).isNull()
+        assertThat(fy2024.list("splitsApplied")).isEmpty()
+    }
+
+    @Test
+    fun `a class A basis ignores the B class split, and the basis is named`() {
+        fixtures.seedShareBasis()
+        val shares = facts(company = fixtures.berkshire).cell("diluted_shares", 2009).map("current")
+
+        assertThat(shares["value"]).isEqualTo("1552558")
+        assertThat(shares["adjustedValue"]).isNull()
+        assertThat(shares.list("splitsApplied")).isEmpty()
+        assertThat(shares["shareClassBasis"]).isEqualTo("Class A equivalents")
+    }
+
+    @Test
     fun `a transition period is its own column`() {
         val periods = facts(company = fixtures.renamed).list("periods")
 

@@ -28,6 +28,97 @@ class FundamentalsFixtures(
     val delisted: UUID = UUID.fromString("a0000000-0000-4000-8000-000000000004")
     val renamed: UUID = UUID.fromString("a0000000-0000-4000-8000-000000000005")
 
+    val nvidia: UUID = UUID.fromString("a0000000-0000-4000-8000-000000000006")
+
+    /**
+     * 003 US3 (opt-in): NVIDIA-like 10:1 split on 2024-06-10 with share facts filed either side, and
+     * Berkshire on a class A basis (BRK-B's 50:1 split of 2010-01-21 must not touch it).
+     */
+    fun seedShareBasis() {
+        company(nvidia, 1045810, "NVIDIA Corporation", "GENERAL", sic = 3674, fye = "0126", float = "2000000000000")
+        val nvda = listing(nvidia, "NVDA", "XNAS")
+        split(nvda, "2024-06-10", 10, 1)
+        val years =
+            listOf(
+                Triple(2023, "2022-01-31" to "2023-01-29", NVDA_FY2023 to "2023-02-24"),
+                Triple(2024, "2023-01-30" to "2024-01-28", NVDA_FY2024 to "2024-02-21"),
+                Triple(2025, "2024-01-29" to "2025-01-26", NVDA_FY2025 to "2025-02-26"),
+            )
+        val diluted = mapOf(2023 to "2507000000", 2024 to "2494000000", 2025 to "24804000000")
+        for ((year, period, filed) in years) {
+            filing(nvidia, filed.first, "10-K", filed.second, period.second)
+            fact(nvidia, "revenue", year, period.first, period.second, "60922000000", filed.first)
+            fact(
+                nvidia,
+                "diluted_shares",
+                year,
+                period.first,
+                period.second,
+                diluted.getValue(year),
+                filed.first,
+                unit = "shares",
+                currency = null,
+                concept = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding",
+            )
+        }
+        seedBerkshireClassA()
+    }
+
+    private fun seedBerkshireClassA() {
+        jdbc.update("UPDATE companies SET share_class_basis = 'us-gaap:CommonClassAMember' WHERE id = ?", berkshire)
+        val brkB = jdbc.queryForObject("SELECT id FROM listings WHERE ticker = 'BRK-B'", UUID::class.java)!!
+        split(brkB, "2010-01-21", 50, 1)
+        jdbc.update(
+            "INSERT INTO listings (id, company_id, exchange_mic, ticker, currency, is_primary, sec_order, " +
+                "listed_from) VALUES (?, ?, 'XNYS', 'BRK-A', 'USD', false, 2, '2026-12-01')",
+            UUID.randomUUID(),
+            berkshire,
+        )
+        filing(berkshire, BRK_FY2009, "10-K", "2010-02-26", "2009-12-31")
+        fact(
+            berkshire,
+            "diluted_shares",
+            2009,
+            "2009-01-01",
+            "2009-12-31",
+            "1552558",
+            BRK_FY2009,
+            unit = "shares",
+            currency = null,
+            concept = "us-gaap:WeightedAverageNumberOfSharesOutstandingBasic",
+            derivedFrom = listOf("us-gaap:WeightedAverageNumberOfSharesOutstandingBasic[us-gaap:CommonClassAMember]"),
+        )
+        jdbc.update(
+            "UPDATE financial_facts SET share_class_basis = 'Class A equivalents' WHERE accession_number = ?",
+            BRK_FY2009,
+        )
+        jdbc.update(
+            "INSERT INTO class_share_counts (id, company_id, accession_number, filed_on, class_member, " +
+                "trading_symbol, shares, as_of, source, retrieved_at) VALUES (?, ?, ?, '2025-02-24', " +
+                "'us-gaap:CommonClassAMember', 'BRK-A', 511820, '2025-02-10', 'EDGAR', now())",
+            UUID.randomUUID(),
+            berkshire,
+            BRK_FY2024,
+        )
+    }
+
+    private fun split(
+        listing: UUID,
+        effective: String,
+        numerator: Int,
+        denominator: Int,
+    ) {
+        jdbc.update(
+            "INSERT INTO corporate_actions (id, listing_id, kind, effective_date, ratio_numerator, " +
+                "ratio_denominator, source, retrieved_at) VALUES (?, ?, 'SPLIT', ?::date, ?, ?, 'EODHD', now())",
+            UUID.randomUUID(),
+            listing,
+            effective,
+            numerator,
+            denominator,
+        )
+    }
+
     fun seed() {
         seedCompanies()
         seedApple()
@@ -404,6 +495,10 @@ class FundamentalsFixtures(
         const val AAPL_FY2024: String = "0000320193-24-000123"
         const val JPM_FY2024: String = "0000019617-25-000270"
         const val BRK_FY2024: String = "0000950170-25-024789"
+        const val BRK_FY2009: String = "0000950123-10-018310"
+        const val NVDA_FY2023: String = "0001045810-23-000017"
+        const val NVDA_FY2024: String = "0001045810-24-000029"
+        const val NVDA_FY2025: String = "0001045810-25-000023"
         const val GONE_FY2024: String = "0000001001-25-000001"
         const val META_FY2021: String = "0001326801-22-000018"
         const val META_FY2023: String = "0001326801-24-000012"

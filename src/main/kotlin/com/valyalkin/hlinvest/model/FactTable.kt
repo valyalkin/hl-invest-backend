@@ -39,6 +39,12 @@ data class FactValue(
     val source: DataSource,
     val changeKind: ChangeKind,
     val filing: FilingRef,
+    /** Set on values expressed in equivalents of one class (Visa, Berkshire; 003 R-211). */
+    val shareClassBasis: String? = null,
+    /** Share facts only: the value on the basis of the view's date; null when no split applies (003 R-212). */
+    val adjustedValue: BigDecimal? = null,
+    /** The basis class's splits with `filedOn < effective <= asOf`, oldest first. */
+    val splitsApplied: List<Split> = emptyList(),
 )
 
 /** A `fact_gaps` row: an applicable fact with no usable value for a fiscal year. */

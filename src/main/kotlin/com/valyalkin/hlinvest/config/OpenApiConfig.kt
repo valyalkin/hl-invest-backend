@@ -178,7 +178,7 @@ class OpenApiConfig {
                     ),
                 "PrimaryChange" to setOf("previousAdtv", "newAdtv"),
                 "UniverseChange" to setOf("companyId", "rule", "measuredValue", "threshold", "belowSince"),
-                "FactValue" to setOf("currency", "derivedFrom"),
+                "FactValue" to setOf("currency", "derivedFrom", "adjustedValue", "splitsApplied", "shareClassBasis"),
                 "FactGap" to setOf("checkName", "rawValue", "rawUnit", "filing"),
                 "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
                 "FactRow" to setOf("primaryConcept"),
