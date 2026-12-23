@@ -1,6 +1,9 @@
 package com.valyalkin.hlinvest.dto
 
 import com.valyalkin.hlinvest.model.CompanyMarketSnapshot
+import com.valyalkin.hlinvest.model.Conversion
+import com.valyalkin.hlinvest.model.ConversionUnavailable
+import com.valyalkin.hlinvest.model.ConvertedAmount
 import com.valyalkin.hlinvest.model.EnterpriseValue
 import com.valyalkin.hlinvest.model.ListingMeasure
 import com.valyalkin.hlinvest.model.MarketLatest
@@ -13,7 +16,28 @@ private const val USD = "USD"
 
 private fun BigDecimal.money(currency: String): MoneyResponse = Money(this, currency).toResponse()
 
-fun EnterpriseValue.toResponse(currency: String): EnterpriseValueResponse =
+fun Conversion.toResponse(): ConvertedResponse =
+    when (this) {
+        is ConvertedAmount -> {
+            ConvertedMoneyResponse(
+                amount.toPlainString(),
+                currency.name,
+                rate.toPlainString(),
+                rateDate,
+            )
+        }
+
+        is ConversionUnavailable -> {
+            ConversionUnavailableResponse(NO_RATE, latestRateDate, currency.name)
+        }
+    }
+
+private const val NO_RATE = "NO_RATE_WITHIN_THRESHOLD"
+
+fun EnterpriseValue.toResponse(
+    currency: String,
+    converted: Conversion? = null,
+): EnterpriseValueResponse =
     EnterpriseValueResponse(
         status = status.name,
         value = value?.money(currency),
@@ -22,6 +46,7 @@ fun EnterpriseValue.toResponse(currency: String): EnterpriseValueResponse =
         cash = cash?.money(currency),
         debtFiscalYear = debtFiscalYear,
         cashFiscalYear = cashFiscalYear,
+        converted = converted?.toResponse(),
     )
 
 fun MarketLatest.toResponse(): MarketSnapshotResponse =
@@ -34,12 +59,15 @@ fun MarketLatest.toResponse(): MarketSnapshotResponse =
         highWindow = highWindow.name,
         marketCap = marketCap?.money(currency),
         marketCapPartial = marketCapPartial,
-        enterpriseValue = enterpriseValue.toResponse(currency),
+        enterpriseValue = enterpriseValue.toResponse(currency, converted.enterpriseValue),
         adtv = adtvUsd?.money(USD),
         stale = stale,
         source = SOURCE,
         retrievedAt = updatedAt,
         rulesVersion = rulesVersion,
+        closeConverted = converted.close?.toResponse(),
+        marketCapConverted = converted.marketCap?.toResponse(),
+        adtvConverted = converted.adtv?.toResponse(),
     )
 
 fun ListingMeasure.toResponse(): ListingMeasuresResponse =
@@ -55,6 +83,8 @@ fun ListingMeasure.toResponse(): ListingMeasuresResponse =
         highWindow = highWindow.name,
         adtv = adtvUsd?.money(USD),
         rulesVersion = rulesVersion,
+        closeConverted = converted.close?.toResponse(),
+        adtvConverted = converted.adtv?.toResponse(),
     )
 
 fun CompanyMarketSnapshot.toResponse(): CompanyMarketMeasuresResponse =
@@ -67,10 +97,11 @@ fun CompanyMarketSnapshot.toResponse(): CompanyMarketMeasuresResponse =
         marketCapPartial = company?.partial ?: false,
         missingClasses = company?.missingClasses.orEmpty(),
         sharesAsOf = company?.sharesAsOf,
-        enterpriseValue = company?.let { it.enterpriseValue.toResponse(it.currency) },
+        enterpriseValue = company?.let { it.enterpriseValue.toResponse(it.currency, it.converted.enterpriseValue) },
         stale = stale,
         rulesVersion = company?.rulesVersion ?: listings.firstOrNull()?.rulesVersion,
         note = if (past) PAST_PRICES_NOTE else null,
+        marketCapConverted = company?.converted?.marketCap?.toResponse(),
     )
 
 fun PriceSeries.toResponse(): PriceSeriesResponse =

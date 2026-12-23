@@ -80,6 +80,42 @@ class CompanyListSortIT : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `in CAD every list row carries converted close, market cap, EV and traded value`() {
+        seed()
+        market.fx("USD", day, "1.1836")
+        market.fx("CAD", day, "1.6243")
+        client
+            .put()
+            .uri("/api/v1/users/me")
+            .auth(alice)
+            .exchange()
+            .expectStatus()
+            .is2xxSuccessful()
+        jdbcTemplate.update("UPDATE users SET base_currency = 'CAD' WHERE auth0_subject = ?", ALICE)
+
+        getJson(alice, "/api/v1/companies")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.items[0].name")
+            .isEqualTo("Alpha")
+            .jsonPath("$.items[0].market.marketCap.amount")
+            .isEqualTo("100000000000.00")
+            .jsonPath("$.items[0].market.marketCapConverted.amount")
+            .isEqualTo("137233900000.00")
+            .jsonPath("$.items[0].market.closeConverted.amount")
+            .isEqualTo("13.72")
+            .jsonPath("$.items[0].market.adtvConverted.amount")
+            .isEqualTo("34308475.00")
+            .jsonPath("$.items[0].market.enterpriseValue.converted.rate")
+            .isEqualTo("1.372339")
+            .jsonPath("$.items[1].market.enterpriseValue.converted")
+            .doesNotExist()
+            .jsonPath("$.items[2].market")
+            .doesNotExist()
+    }
+
+    @Test
     fun `an unknown sort is a 400 naming the field`() {
         getJson(alice, "/api/v1/companies?sort=close,asc")
             .expectStatus()

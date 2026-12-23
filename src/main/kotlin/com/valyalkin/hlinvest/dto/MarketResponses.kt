@@ -1,5 +1,6 @@
 package com.valyalkin.hlinvest.dto
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.time.LocalDate
@@ -11,6 +12,46 @@ private const val RATIO_PATTERN = "^-?\\d+(\\.\\d+)?$"
 const val EV_NOTE: String = "Excludes operating leases, preferred equity and minority interests"
 
 const val PAST_PRICES_NOTE: String = "Prices by trading date; may include later provider corrections"
+
+/** An amount in the caller's base currency, or why there is none (003 FR-019). */
+@Schema(
+    name = "Converted",
+    description = "Present only when the caller's base currency differs from the amount's currency",
+    oneOf = [ConvertedMoneyResponse::class, ConversionUnavailableResponse::class],
+)
+sealed interface ConvertedResponse
+
+@Schema(
+    name = "ConvertedMoney",
+    description = "An amount in the caller's base currency (display only)",
+    additionalProperties = Schema.AdditionalPropertiesValue.FALSE,
+)
+data class ConvertedMoneyResponse(
+    @field:Schema(pattern = RATIO_PATTERN, example = "5016291000000.00", requiredMode = Schema.RequiredMode.REQUIRED)
+    val amount: String,
+    @field:Schema(allowableValues = ["USD", "CAD"], requiredMode = Schema.RequiredMode.REQUIRED)
+    val currency: String,
+    @field:Schema(
+        description = "Native to base, 6 decimals, ECB cross rate",
+        example = "1.372370",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val rate: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    val rateDate: LocalDate,
+    @field:Schema(allowableValues = ["ECB"], requiredMode = Schema.RequiredMode.REQUIRED)
+    val source: String = "ECB",
+) : ConvertedResponse
+
+@Schema(name = "ConversionUnavailable", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+data class ConversionUnavailableResponse(
+    @field:Schema(allowableValues = ["NO_RATE_WITHIN_THRESHOLD"], requiredMode = Schema.RequiredMode.REQUIRED)
+    val reason: String,
+    @field:Schema(types = ["string", "null"], format = "date", requiredMode = Schema.RequiredMode.REQUIRED)
+    val latestRateDate: LocalDate?,
+    @field:Schema(allowableValues = ["USD", "CAD"], requiredMode = Schema.RequiredMode.REQUIRED)
+    val currency: String,
+) : ConvertedResponse
 
 @Schema(name = "EnterpriseValue", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
 data class EnterpriseValueResponse(
@@ -33,6 +74,8 @@ data class EnterpriseValueResponse(
     val cashFiscalYear: Int?,
     @field:Schema(example = EV_NOTE)
     val note: String = EV_NOTE,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val converted: ConvertedResponse? = null,
 )
 
 @Schema(
@@ -65,6 +108,12 @@ data class MarketSnapshotResponse(
     val retrievedAt: Instant,
     @field:Schema(types = ["string", "null"], example = "market-rules@1.0.0")
     val rulesVersion: String?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val closeConverted: ConvertedResponse? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val marketCapConverted: ConvertedResponse? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val adtvConverted: ConvertedResponse? = null,
 )
 
 @Schema(name = "ListingMeasures", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
@@ -84,6 +133,10 @@ data class ListingMeasuresResponse(
     val adtv: MoneyResponse?,
     @field:Schema(example = "market-rules@1.0.0")
     val rulesVersion: String,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val closeConverted: ConvertedResponse? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val adtvConverted: ConvertedResponse? = null,
 )
 
 @Schema(name = "CompanyMarketMeasures", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
@@ -111,6 +164,8 @@ data class CompanyMarketMeasuresResponse(
     val rulesVersion: String?,
     @field:Schema(types = ["string", "null"], example = PAST_PRICES_NOTE)
     val note: String?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val marketCapConverted: ConvertedResponse? = null,
 )
 
 @Schema(name = "SplitEvent", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)

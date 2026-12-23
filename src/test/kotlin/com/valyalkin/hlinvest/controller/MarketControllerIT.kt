@@ -89,6 +89,82 @@ class MarketControllerIT : AbstractIntegrationTest() {
             .isEqualTo("market-rules@1.0.0")
     }
 
+    private fun alice(baseCurrency: String) {
+        client
+            .put()
+            .uri("/api/v1/users/me")
+            .auth(alice)
+            .exchange()
+            .expectStatus()
+            .is2xxSuccessful()
+        jdbcTemplate.update("UPDATE users SET base_currency = ? WHERE auth0_subject = ?", baseCurrency, ALICE)
+    }
+
+    @Test
+    fun `in CAD the market cap, EV, close and traded value carry their conversion, drawdown does not`() {
+        val (company, _, _) = alphabet()
+        market.fx("USD", LocalDate.parse("2026-12-18"), "1.1836")
+        market.fx("CAD", LocalDate.parse("2026-12-18"), "1.6243")
+        alice("CAD")
+
+        getJson(alice, "/api/v1/companies/$company/market-measures")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.marketCap.amount")
+            .isEqualTo("3655210000000.00")
+            .jsonPath("$.marketCapConverted")
+            .isEqualTo(
+                mapOf(
+                    "amount" to "5016187236190.00",
+                    "currency" to "CAD",
+                    "rate" to "1.372339",
+                    "rateDate" to "2026-12-18",
+                    "source" to "ECB",
+                ),
+            ).jsonPath("$.enterpriseValue.converted.amount")
+            .isEqualTo("4964312821990.00")
+            .jsonPath("$.listings[0].closeConverted.amount")
+            .isEqualTo("413.24")
+            .jsonPath("$.listings[0].adtvConverted.amount")
+            .isEqualTo("34308475.00")
+            .jsonPath("$.listings[0].drawdown")
+            .isEqualTo("-0.082310")
+    }
+
+    @Test
+    fun `in CAD without a rate within 5 days the conversion says so, and in USD there is none`() {
+        val (company, _, _) = alphabet()
+        market.fx("USD", LocalDate.parse("2026-12-14"), "1.1836")
+        market.fx("CAD", LocalDate.parse("2026-12-14"), "1.6243")
+        alice("CAD")
+
+        getJson(alice, "/api/v1/companies/$company/market-measures")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.marketCapConverted")
+            .isEqualTo(
+                mapOf(
+                    "reason" to "NO_RATE_WITHIN_THRESHOLD",
+                    "latestRateDate" to "2026-12-14",
+                    "currency" to "CAD",
+                ),
+            )
+
+        alice("USD")
+        getJson(alice, "/api/v1/companies/$company/market-measures")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.marketCapConverted")
+            .doesNotExist()
+            .jsonPath("$.enterpriseValue.converted")
+            .doesNotExist()
+            .jsonPath("$.listings[0].closeConverted")
+            .doesNotExist()
+    }
+
     @Test
     fun `a past asOf returns the stored row of the latest trading day on or before it, with the note`() {
         val (company, _, _) = alphabet()

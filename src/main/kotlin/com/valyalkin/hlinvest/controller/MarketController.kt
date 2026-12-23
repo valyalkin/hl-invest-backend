@@ -6,8 +6,10 @@ import com.valyalkin.hlinvest.dto.PriceSeriesResponse
 import com.valyalkin.hlinvest.dto.toResponse
 import com.valyalkin.hlinvest.model.PriceBasis
 import com.valyalkin.hlinvest.model.PriceRange
+import com.valyalkin.hlinvest.model.VerifiedIdentity
 import com.valyalkin.hlinvest.service.MarketService
 import com.valyalkin.hlinvest.service.PriceSeriesService
+import com.valyalkin.hlinvest.service.UserService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.headers.Header
@@ -34,6 +36,7 @@ import java.util.UUID
 @Tag(name = OpenApiConfig.TAG_MARKET)
 class MarketController(
     private val market: MarketService,
+    private val users: UserService,
     private val prices: PriceSeriesService,
 ) {
     @GetMapping("/api/v1/companies/{companyId}/market-measures", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -66,7 +69,8 @@ class MarketController(
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
         asOf: LocalDate?,
-    ): CompanyMarketMeasuresResponse = market.snapshot(companyId, asOf).toResponse()
+        @Parameter(hidden = true) identity: VerifiedIdentity,
+    ): CompanyMarketMeasuresResponse = market.snapshot(companyId, asOf, users.baseCurrency(identity)).toResponse()
 
     @GetMapping("/api/v1/listings/{listingId}/prices", produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(

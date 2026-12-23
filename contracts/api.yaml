@@ -124,6 +124,43 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      tags:
+      - Users
+      summary: Change the caller's settings (base currency)
+      description: "Partial update of the caller's own record, identified only by\
+        \ the token's `sub`. `baseCurrency` USD or CAD; amounts in the company header\
+        \ and the list are then also shown converted (003 FR-019)."
+      operationId: updateMyProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserSettingsPatch"
+        required: true
+      responses:
+        "200":
+          description: The updated profile
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "422":
+          $ref: "#/components/responses/UnsupportedBaseCurrency"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/universe-changes:
     get:
       tags:
@@ -940,6 +977,20 @@ components:
       - firstSeenAt
       - id
       - lastSeenAt
+    UserSettingsPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        baseCurrency:
+          type:
+          - string
+          - "null"
+          enum:
+          - USD
+          - CAD
+          example: CAD
+      required:
+      - baseCurrency
     UniverseChange:
       type: object
       additionalProperties: false
@@ -1738,6 +1789,18 @@ components:
           - string
           - "null"
           example: market-rules@1.0.0
+        closeConverted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
+        marketCapConverted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
+        adtvConverted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
       required:
       - adtv
       - close
@@ -1798,6 +1861,10 @@ components:
         note:
           type: string
           example: "Excludes operating leases, preferred equity and minority interests"
+        converted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
       required:
       - cash
       - cashFiscalYear
@@ -1807,6 +1874,65 @@ components:
       - status
       - totalDebt
       - value
+    ConversionUnavailable:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          enum:
+          - NO_RATE_WITHIN_THRESHOLD
+        latestRateDate:
+          type:
+          - string
+          - "null"
+          format: date
+        currency:
+          type: string
+          enum:
+          - USD
+          - CAD
+      required:
+      - currency
+      - latestRateDate
+      - reason
+    Converted:
+      description: Present only when the caller's base currency differs from the amount's
+        currency
+      oneOf:
+      - $ref: "#/components/schemas/ConvertedMoney"
+      - $ref: "#/components/schemas/ConversionUnavailable"
+    ConvertedMoney:
+      type: object
+      additionalProperties: false
+      description: An amount in the caller's base currency (display only)
+      properties:
+        amount:
+          type: string
+          example: "5016291000000.00"
+          pattern: ^-?\d+(\.\d+)?$
+        currency:
+          type: string
+          enum:
+          - USD
+          - CAD
+        rate:
+          type: string
+          description: "Native to base, 6 decimals, ECB cross rate"
+          example: "1.372370"
+        rateDate:
+          type: string
+          format: date
+        source:
+          type: string
+          enum:
+          - ECB
+      required:
+      - amount
+      - currency
+      - rate
+      - rateDate
+      - source
     CompanyDetail:
       type: object
       additionalProperties: false
@@ -2139,6 +2265,10 @@ components:
           - string
           - "null"
           example: Prices by trading date; may include later provider corrections
+        marketCapConverted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
       required:
       - asOf
       - companyId
@@ -2188,6 +2318,14 @@ components:
         rulesVersion:
           type: string
           example: market-rules@1.0.0
+        closeConverted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
+        adtvConverted:
+          oneOf:
+          - $ref: "#/components/schemas/Converted"
+          - type: "null"
       required:
       - adtv
       - close
@@ -2556,6 +2694,51 @@ components:
               field: asOf
               code: PastOrPresent
               message: must be today or earlier
+    UnsupportedBaseCurrency:
+      description: "`baseCurrency` is not one the app offers (USD, CAD)"
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: urn:problem:hl-invest:unprocessable-entity
+            title: Unprocessable Entity
+            status: 422
+            detail: "1 field is invalid: baseCurrency"
+            instance: /api/v1/users/me
+            timestamp: 2026-12-23T09:15:00Z
+            traceId: 4be0baf6ee174255
+            details:
+              reason: unsupported-base-currency
+              supported: "USD,CAD"
+            errors:
+            - pointer: "#/baseCurrency"
+              field: baseCurrency
+              code: Supported
+              message: "must be one of USD, CAD"
+    UserNotFound:
+      description: No user record yet (call PUT /api/v1/users/me first)
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: urn:problem:hl-invest:not-found
+            title: Not Found
+            status: 404
+            detail: The caller has no user record yet; call PUT /api/v1/users/me first
+            instance: /api/v1/users/me
+            timestamp: 2026-12-23T09:15:00Z
+            traceId: 4be0baf6ee174255
+            details:
+              resource: user
+              reason: user-not-found
     Unauthenticated:
       description: "Missing, malformed, expired, wrongly signed, wrong-issuer or wrong-audience\
         \ token. No data is returned or created."

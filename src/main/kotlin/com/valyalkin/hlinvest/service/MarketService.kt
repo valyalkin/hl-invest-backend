@@ -3,6 +3,7 @@ package com.valyalkin.hlinvest.service
 import com.valyalkin.hlinvest.config.InvestProperties
 import com.valyalkin.hlinvest.error.AsOfInFutureException
 import com.valyalkin.hlinvest.error.CompanyNotFoundException
+import com.valyalkin.hlinvest.model.BaseCurrency
 import com.valyalkin.hlinvest.model.CompanyMarketSnapshot
 import com.valyalkin.hlinvest.repository.CompanyRepository
 import com.valyalkin.hlinvest.repository.MarketMeasureRepository
@@ -21,6 +22,7 @@ import java.util.UUID
 class MarketService(
     private val companies: CompanyRepository,
     private val measures: MarketMeasureRepository,
+    private val fx: FxConversionService,
     private val properties: InvestProperties,
     private val clock: Clock,
 ) {
@@ -28,6 +30,7 @@ class MarketService(
     fun snapshot(
         companyId: UUID,
         asOf: LocalDate?,
+        base: BaseCurrency = BaseCurrency.USD,
     ): CompanyMarketSnapshot {
         val today = LocalDate.now(clock)
         val date = asOf ?: today
@@ -47,6 +50,6 @@ class MarketService(
             company = company,
             stale = stale,
             past = date.isBefore(today),
-        )
+        ).converted(fx.converter(base))
     }
 }

@@ -26,6 +26,8 @@ data class InvestProperties(
         @field:Positive val staleTradingDays: Int = 3,
         /** `drawdown_window_days`: the 52-week window, `[asOf - 364, asOf]` (research R-209). */
         @field:Positive val highWindowDays: Long = 364,
+        /** `fx_stale_days`: an ECB rate older than this many days is not used for conversion (R-215). */
+        @field:Positive val fxStaleDays: Int = 5,
     )
 
     data class Universe(

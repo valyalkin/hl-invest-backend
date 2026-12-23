@@ -83,6 +83,8 @@ data class ListingMeasure(
     val highWindow: HighWindow,
     val adtvUsd: BigDecimal?,
     val rulesVersion: String,
+    /** close and adtv in the caller's base currency (003 FR-019). */
+    val converted: MarketConversions = MarketConversions.NONE,
 )
 
 /** Enterprise value as stored: a number only with [EvStatus.VALUE], else a status and its reason. */
@@ -107,6 +109,8 @@ data class CompanyMeasure(
     val sharesAsOf: LocalDate?,
     val enterpriseValue: EnterpriseValue,
     val rulesVersion: String,
+    /** marketCap and enterpriseValue in the caller's base currency (003 FR-019). */
+    val converted: MarketConversions = MarketConversions.NONE,
 )
 
 /** What `GET /companies/{id}/market-measures` returns: the stored rows as known on [asOf]. */
@@ -137,6 +141,8 @@ data class MarketLatest(
     val updatedAt: Instant,
     val rulesVersion: String?,
     val stale: Boolean,
+    /** close, marketCap, adtv and enterpriseValue in the caller's base currency (003 FR-019). */
+    val converted: MarketConversions = MarketConversions.NONE,
 )
 
 data class PricePoint(

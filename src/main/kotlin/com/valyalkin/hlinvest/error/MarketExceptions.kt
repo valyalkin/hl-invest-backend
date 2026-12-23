@@ -40,3 +40,11 @@ class UnsupportedBaseCurrencyException(
         const val REASON: String = "unsupported-base-currency"
     }
 }
+
+/** `PATCH /users/me` before `PUT /users/me` created the caller's record. 404. */
+class UserNotFoundException :
+    BusinessException(
+        HttpStatus.NOT_FOUND,
+        "The caller has no user record yet; call PUT /api/v1/users/me first",
+        mapOf("resource" to "user", "reason" to "user-not-found"),
+    )

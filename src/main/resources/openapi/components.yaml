@@ -381,6 +381,51 @@ responses:
             field: asOf
             code: PastOrPresent
             message: must be today or earlier
+  UnsupportedBaseCurrency:
+    description: '`baseCurrency` is not one the app offers (USD, CAD)'
+    headers:
+      X-Request-Id:
+        $ref: '#/components/headers/X-Request-Id'
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/components/schemas/Problem'
+        example:
+          type: urn:problem:hl-invest:unprocessable-entity
+          title: Unprocessable Entity
+          status: 422
+          detail: '1 field is invalid: baseCurrency'
+          instance: /api/v1/users/me
+          timestamp: '2026-12-23T09:15:00Z'
+          traceId: 4be0baf6ee174255
+          details:
+            reason: unsupported-base-currency
+            supported: USD,CAD
+          errors:
+          - pointer: '#/baseCurrency'
+            field: baseCurrency
+            code: Supported
+            message: must be one of USD, CAD
+  UserNotFound:
+    description: No user record yet (call PUT /api/v1/users/me first)
+    headers:
+      X-Request-Id:
+        $ref: '#/components/headers/X-Request-Id'
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/components/schemas/Problem'
+        example:
+          type: urn:problem:hl-invest:not-found
+          title: Not Found
+          status: 404
+          detail: The caller has no user record yet; call PUT /api/v1/users/me first
+          instance: /api/v1/users/me
+          timestamp: '2026-12-23T09:15:00Z'
+          traceId: 4be0baf6ee174255
+          details:
+            resource: user
+            reason: user-not-found
 schemas:
   BaseCurrency:
     type: string
