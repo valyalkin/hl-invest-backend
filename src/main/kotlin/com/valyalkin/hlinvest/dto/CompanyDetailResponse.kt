@@ -1,8 +1,11 @@
 package com.valyalkin.hlinvest.dto
 
 import com.valyalkin.hlinvest.model.CompanyStatus
+import com.valyalkin.hlinvest.model.HistoryStatus
 import com.valyalkin.hlinvest.model.InactiveReason
+import com.valyalkin.hlinvest.model.PrimaryReason
 import com.valyalkin.hlinvest.model.ScorecardModel
+import com.valyalkin.hlinvest.model.SizeMeasure
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.time.LocalDate
@@ -27,6 +30,38 @@ data class ListingResponse(
     @field:Schema(types = ["string", "null"], format = "date")
     val delistedOn: LocalDate?,
     val formerTickers: List<FormerTickerResponse>,
+    @field:Schema(allowableValues = ["COMMON_STOCK"])
+    val securityType: String,
+    @field:Schema(types = ["string", "null"], example = "Class C")
+    val shareClass: String?,
+    @field:Schema(oneOf = [MoneyResponse::class, Void::class], description = "Latest stored close, as traded")
+    val latestClose: MoneyResponse?,
+    @field:Schema(types = ["string", "null"], format = "date")
+    val latestCloseDate: LocalDate?,
+    @field:Schema(
+        oneOf = [MoneyResponse::class, Void::class],
+        description = "Typical daily traded value: median close x volume over 63 trading days, USD",
+    )
+    val adtv: MoneyResponse?,
+    @field:Schema(types = ["string", "null"], format = "date")
+    val adtvAsOf: LocalDate?,
+    @field:Schema(types = ["string", "null"], example = "market-rules@1.0.0")
+    val adtvRulesVersion: String?,
+    val primaryReason: PrimaryReason,
+    val historyStatus: HistoryStatus,
+    @field:Schema(description = "Primary-class switches this listing took part in, oldest first")
+    val primaryHistory: List<PrimaryChangeResponse>,
+)
+
+@Schema(name = "PrimaryChange", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+data class PrimaryChangeResponse(
+    val changedOn: LocalDate,
+    val previousSecurity: SecurityResponse,
+    val newSecurity: SecurityResponse,
+    @field:Schema(oneOf = [MoneyResponse::class, Void::class])
+    val previousAdtv: MoneyResponse?,
+    @field:Schema(oneOf = [MoneyResponse::class, Void::class])
+    val newAdtv: MoneyResponse?,
 )
 
 /** The list summary's fields plus the page-only ones (002 contract: CompanySummary + extras). */
@@ -61,6 +96,16 @@ data class CompanyDetailResponse(
     val inactiveSince: LocalDate?,
     @field:Schema(oneOf = [MarketSnapshotResponse::class, Void::class])
     val market: MarketSnapshotResponse?,
+    @field:Schema(description = "What the size rule measured on the latest universe run (003)")
+    val sizeMeasure: SizeMeasure,
+    @field:Schema(description = "Active, below the liquidity threshold, kept by the 3-month rule (003)")
+    val liquidityBuffer: Boolean,
+    @field:Schema(
+        types = ["string", "null"],
+        format = "date",
+        description = "First run below the size or liquidity threshold (003); null when neither",
+    )
+    val belowSince: LocalDate?,
     val listingDetails: List<ListingResponse>,
     val formerNames: List<String>,
     @field:Schema(example = "US")

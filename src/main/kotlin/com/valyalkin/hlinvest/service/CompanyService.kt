@@ -9,6 +9,7 @@ import com.valyalkin.hlinvest.model.CompanySort
 import com.valyalkin.hlinvest.model.CompanyStatus
 import com.valyalkin.hlinvest.model.CompanySummary
 import com.valyalkin.hlinvest.model.Page
+import com.valyalkin.hlinvest.model.SizeMeasure
 import com.valyalkin.hlinvest.repository.CompanyRepository
 import com.valyalkin.hlinvest.repository.MarketMeasureRepository
 import org.springframework.stereotype.Service
@@ -85,9 +86,19 @@ class CompanyService(
     private fun latestMarket(ids: List<UUID>) =
         measures.latest(ids, LocalDate.now(clock), properties.market.staleTradingDays)
 
-    private fun isKeptBelowThreshold(company: Company): Boolean {
-        val float = company.publicFloat ?: return false
-        return company.status == CompanyStatus.ACTIVE &&
-            float.amount.amount < properties.universe.admissionThresholdUsd
-    }
+    /**
+     * Kept by the size retain rule. On market cap the worker records the first run below the retain
+     * threshold (003 R-214); on public float it is 002's rule: below the admission threshold.
+     */
+    private fun isKeptBelowThreshold(company: Company): Boolean =
+        company.status == CompanyStatus.ACTIVE &&
+            when (company.sizeMeasure) {
+                SizeMeasure.MARKET_CAP -> {
+                    company.sizeBelowSince != null
+                }
+
+                SizeMeasure.PUBLIC_FLOAT -> {
+                    company.publicFloat?.let { it.amount.amount < properties.universe.admissionThresholdUsd } ?: false
+                }
+            }
 }

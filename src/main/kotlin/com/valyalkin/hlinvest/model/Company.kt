@@ -10,7 +10,19 @@ enum class ScorecardModel { GENERAL, BANK, INSURANCE, REIT }
 enum class CompanyStatus { ACTIVE, INACTIVE }
 
 /** The first universe rule an inactive company fails (research R-105). */
-enum class InactiveReason { NOT_LISTED, BELOW_SIZE_THRESHOLD, NOT_A_10K_FILER, NO_RECENT_ANNUAL_REPORT, EXCLUDED_TYPE }
+enum class InactiveReason {
+    NOT_LISTED,
+    BELOW_SIZE_THRESHOLD,
+    NOT_A_10K_FILER,
+    NO_RECENT_ANNUAL_REPORT,
+    EXCLUDED_TYPE,
+
+    /** 003: below the typical daily traded value threshold for the whole retain period. */
+    BELOW_LIQUIDITY_THRESHOLD,
+}
+
+/** What the size rule measured on the latest universe run (003 R-214). */
+enum class SizeMeasure { MARKET_CAP, PUBLIC_FLOAT }
 
 /** ISO 10383 market identifier: NYSE and Nasdaq in this feature. */
 enum class ExchangeMic { XNYS, XNAS }
@@ -47,6 +59,11 @@ data class Company(
     val status: CompanyStatus,
     val inactiveReason: InactiveReason?,
     val inactiveSince: LocalDate?,
+    val sizeMeasure: SizeMeasure = SizeMeasure.PUBLIC_FLOAT,
+    /** First universe run with market cap below the retain threshold (003). */
+    val sizeBelowSince: LocalDate? = null,
+    /** First universe run with typical daily traded value below the liquidity threshold (003). */
+    val liquidityBelowSince: LocalDate? = null,
 )
 
 /** A [Company] with what the list derives at read time (data-model.md "Derived by the backend"). */
@@ -59,7 +76,20 @@ data class CompanySummary(
     val yearsAvailable: Int?,
     /** The latest market measures (003); null before prices are loaded. */
     val market: MarketLatest? = null,
-)
+) {
+    /** Active and below the liquidity threshold, kept by the 3-month rule (003 FR-010). */
+    val liquidityBuffer: Boolean
+        get() = company.status == CompanyStatus.ACTIVE && company.liquidityBelowSince != null
+
+    /** The earlier of the size and liquidity below-since dates, for an active company (003). */
+    val belowSince: LocalDate?
+        get() =
+            if (company.status == CompanyStatus.ACTIVE) {
+                listOfNotNull(company.sizeBelowSince, company.liquidityBelowSince).minOrNull()
+            } else {
+                null
+            }
+}
 
 enum class CompanySort(
     val value: String,

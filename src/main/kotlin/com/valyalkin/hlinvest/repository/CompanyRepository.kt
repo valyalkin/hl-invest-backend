@@ -8,12 +8,17 @@ import com.valyalkin.hlinvest.model.CompanyStatus
 import com.valyalkin.hlinvest.model.DataSource
 import com.valyalkin.hlinvest.model.ExchangeMic
 import com.valyalkin.hlinvest.model.FormerTicker
+import com.valyalkin.hlinvest.model.HistoryStatus
 import com.valyalkin.hlinvest.model.InactiveReason
 import com.valyalkin.hlinvest.model.Listing
 import com.valyalkin.hlinvest.model.ListingDetail
+import com.valyalkin.hlinvest.model.ListingLatest
 import com.valyalkin.hlinvest.model.Money
+import com.valyalkin.hlinvest.model.PrimaryChange
+import com.valyalkin.hlinvest.model.PrimaryReason
 import com.valyalkin.hlinvest.model.PublicFloat
 import com.valyalkin.hlinvest.model.ScorecardModel
+import com.valyalkin.hlinvest.model.SizeMeasure
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -27,6 +32,7 @@ import java.util.UUID
  * has no write method on purpose.
  */
 @Repository
+@Suppress("TooManyFunctions") // one read per piece of the list and page; private row mappers count too
 class CompanyRepository(
     private val jdbc: JdbcClient,
 ) {
@@ -82,8 +88,12 @@ class CompanyRepository(
             }.optional()
             .orElse(null)
 
-    /** Every listing of the company, primary first, each with its former tickers oldest first. */
+    /**
+     * Every listing of the company, primary first, each with its former tickers oldest first, its
+     * latest stored measures (003) and the primary switches it took part in.
+     */
     fun listingDetails(companyId: UUID): List<ListingDetail> {
+        val changes = primaryChanges(companyId)
         val history =
             jdbc
                 .sql(
@@ -101,22 +111,72 @@ class CompanyRepository(
                 .groupBy({ it.first }, { it.second })
         return jdbc
             .sql(
-                "SELECT * FROM listings WHERE company_id = :id " +
-                    "ORDER BY is_primary DESC, delisted_on IS NOT NULL, sec_order",
+                "SELECT l.*, m.trade_date AS m_trade_date, m.close AS m_close, m.adtv_usd AS m_adtv, " +
+                    "m.rules_version AS m_rules_version FROM listings l LEFT JOIN LATERAL (" +
+                    "SELECT * FROM listing_market_measures x WHERE x.listing_id = l.id " +
+                    "ORDER BY x.trade_date DESC LIMIT 1) m ON true WHERE l.company_id = :id " +
+                    "ORDER BY l.is_primary DESC, l.delisted_on IS NOT NULL, l.sec_order",
             ).param("id", companyId)
             .query { rs, _ ->
                 val id = rs.getObject("id", UUID::class.java)
+                val currency = rs.getString("currency")
                 ListingDetail(
                     id = id,
-                    listing = Listing(ExchangeMic.valueOf(rs.getString("exchange_mic")), rs.getString("ticker")),
-                    currency = rs.getString("currency"),
+                    listing = rs.listing(),
+                    currency = currency,
                     primary = rs.getBoolean("is_primary"),
                     listedFrom = rs.getObject("listed_from", LocalDate::class.java),
                     delistedOn = rs.getObject("delisted_on", LocalDate::class.java),
                     formerTickers = history[id].orEmpty(),
+                    shareClass = rs.getString("share_class_label"),
+                    primaryReason = PrimaryReason.valueOf(rs.getString("primary_reason")),
+                    historyStatus = rs.historyStatus(),
+                    latest =
+                        rs.getBigDecimal("m_close")?.let {
+                            ListingLatest(
+                                close = Money(it, currency),
+                                tradeDate = rs.getObject("m_trade_date", LocalDate::class.java),
+                                adtv = rs.getBigDecimal("m_adtv")?.let { adtv -> Money(adtv, CURRENCY) },
+                                rulesVersion = rs.getString("m_rules_version"),
+                            )
+                        },
+                    primaryHistory = changes.filter { id == it.first || id == it.second }.map { it.third },
                 )
             }.list()
     }
+
+    /** The company's primary switches oldest first, each with its previous and new listing ids. */
+    private fun primaryChanges(companyId: UUID): List<Triple<UUID, UUID, PrimaryChange>> =
+        jdbc
+            .sql(
+                "SELECT c.*, p.exchange_mic AS p_exchange, p.ticker AS p_ticker, n.exchange_mic AS n_exchange, " +
+                    "n.ticker AS n_ticker FROM listing_primary_changes c " +
+                    "JOIN listings p ON p.id = c.previous_listing_id JOIN listings n ON n.id = c.new_listing_id " +
+                    "WHERE c.company_id = :id ORDER BY c.changed_on, c.id",
+            ).param("id", companyId)
+            .query { rs, _ ->
+                Triple(
+                    rs.getObject("previous_listing_id", UUID::class.java),
+                    rs.getObject("new_listing_id", UUID::class.java),
+                    PrimaryChange(
+                        changedOn = rs.getObject("changed_on", LocalDate::class.java),
+                        previous = Listing(ExchangeMic.valueOf(rs.getString("p_exchange")), rs.getString("p_ticker")),
+                        new = Listing(ExchangeMic.valueOf(rs.getString("n_exchange")), rs.getString("n_ticker")),
+                        previousAdtv = rs.getBigDecimal("previous_adtv_usd")?.let { Money(it, CURRENCY) },
+                        newAdtv = rs.getBigDecimal("new_adtv_usd")?.let { Money(it, CURRENCY) },
+                    ),
+                )
+            }.list()
+
+    private fun ResultSet.listing(): Listing =
+        Listing(ExchangeMic.valueOf(getString("exchange_mic")), getString("ticker"))
+
+    private fun ResultSet.historyStatus(): HistoryStatus =
+        when {
+            getString("provider_symbol") == null -> HistoryStatus.NOT_IN_PRICE_PROVIDER
+            getObject("history_loaded_at") == null -> HistoryStatus.LOADING
+            else -> HistoryStatus.LOADED
+        }
 
     /** Each company's primary listing: the live one, else the most recently delisted one. */
     fun primaryListings(companyIds: Collection<UUID>): Map<UUID, Listing> =
@@ -237,6 +297,9 @@ class CompanyRepository(
             status = CompanyStatus.valueOf(getString("status")),
             inactiveReason = getString("inactive_reason")?.let(InactiveReason::valueOf),
             inactiveSince = getObject("inactive_since", LocalDate::class.java),
+            sizeMeasure = SizeMeasure.valueOf(getString("size_measure")),
+            sizeBelowSince = getObject("size_below_since", LocalDate::class.java),
+            liquidityBelowSince = getObject("liquidity_below_since", LocalDate::class.java),
         )
     }
 

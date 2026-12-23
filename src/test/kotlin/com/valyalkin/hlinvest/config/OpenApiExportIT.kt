@@ -196,8 +196,9 @@ class OpenApiExportIT : AbstractIntegrationTest() {
             .isEqualTo("string")
             .jsonPath("$.components.schemas.ScorecardModel.enum")
             .value<List<String>> { assertThat(it).containsExactly("GENERAL", "BANK", "INSURANCE", "REIT") }
+            // 002's five reasons plus 003's BELOW_LIQUIDITY_THRESHOLD (additive).
             .jsonPath("$.components.schemas.InactiveReason.enum.length()")
-            .isEqualTo(5)
+            .isEqualTo(6)
             .jsonPath("$.components.examples.CompanyPageApple.value.items[0].cik")
             .isEqualTo(320193)
     }
@@ -216,6 +217,7 @@ class OpenApiExportIT : AbstractIntegrationTest() {
                     ("getCompanyMarketMeasures" to listOf(200, 400, 401, 404, 422, 500, 503)),
                 "get /api/v1/listings/{listingId}/prices" to
                     ("getListingPrices" to listOf(200, 400, 401, 404, 422, 500, 503)),
+                "get /api/v1/universe-changes" to ("listUniverseChanges" to listOf(200, 400, 401, 500, 503)),
                 "get /api/v1/metrics" to ("listMetrics" to listOf(200, 400, 401, 500, 503)),
                 "get /api/v1/coverage" to ("getCoverage" to listOf(200, 401, 500, 503)),
                 "get /api/v1/coverage/companies" to ("listCoverageCompanies" to listOf(200, 400, 401, 500, 503)),

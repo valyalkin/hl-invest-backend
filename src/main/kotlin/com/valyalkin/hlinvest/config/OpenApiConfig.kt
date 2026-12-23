@@ -41,6 +41,11 @@ class OpenApiConfig {
                         .name(TAG_MARKET)
                         .description("Prices, drawdown, market cap and enterprise value (shared data, read-only)"),
                     Tag()
+                        .name(TAG_UNIVERSE)
+                        .description(
+                            "What each universe run admitted, kept, dropped or refused (shared data, read-only)",
+                        ),
+                    Tag()
                         .name(TAG_METRICS)
                         .description("Plain-language definitions of every financial fact (the Metrics guide)"),
                     Tag()
@@ -112,6 +117,9 @@ class OpenApiConfig {
                 "SplitEvent",
                 "PricePoint",
                 "PriceSeries",
+                "PrimaryChange",
+                "UniverseChange",
+                "UniverseChangePage",
             )
 
         /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
@@ -129,6 +137,9 @@ class OpenApiConfig {
                         "inactiveReason",
                         "inactiveSince",
                         "market",
+                        "sizeMeasure",
+                        "liquidityBuffer",
+                        "belowSince",
                     ),
                 "CompanyDetail" to
                     setOf(
@@ -146,8 +157,27 @@ class OpenApiConfig {
                         "factsLoadedAt",
                         "secFilingsUrl",
                         "market",
+                        "sizeMeasure",
+                        "liquidityBuffer",
+                        "belowSince",
                     ),
-                "Listing" to setOf("delistedOn"),
+                // 003 added every field after formerTickers: optional, so 002 clients keep working.
+                "Listing" to
+                    setOf(
+                        "delistedOn",
+                        "securityType",
+                        "shareClass",
+                        "latestClose",
+                        "latestCloseDate",
+                        "adtv",
+                        "adtvAsOf",
+                        "adtvRulesVersion",
+                        "primaryReason",
+                        "historyStatus",
+                        "primaryHistory",
+                    ),
+                "PrimaryChange" to setOf("previousAdtv", "newAdtv"),
+                "UniverseChange" to setOf("companyId", "rule", "measuredValue", "threshold", "belowSince"),
                 "FactValue" to setOf("currency", "derivedFrom"),
                 "FactGap" to setOf("checkName", "rawValue", "rawUnit", "filing"),
                 "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
@@ -163,6 +193,7 @@ class OpenApiConfig {
         const val TAG_JOBS = "Jobs"
         const val TAG_COMPANIES = "Companies"
         const val TAG_MARKET = "Market"
+        const val TAG_UNIVERSE = "Universe"
         const val TAG_METRICS = "Metrics"
         const val TAG_COVERAGE = "Coverage"
         const val PROBLEM_SCHEMA = "Problem"

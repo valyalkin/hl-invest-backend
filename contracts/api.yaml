@@ -21,6 +21,9 @@ tags:
   description: "The US company universe (shared data, read-only to users)"
 - name: Market
   description: "Prices, drawdown, market cap and enterprise value (shared data, read-only)"
+- name: Universe
+  description: "What each universe run admitted, kept, dropped or refused (shared\
+    \ data, read-only)"
 - name: Metrics
   description: Plain-language definitions of every financial fact (the Metrics guide)
 - name: Coverage
@@ -115,6 +118,66 @@ paths:
               examples:
                 firstVisit:
                   $ref: "#/components/examples/ProfileFirstVisit"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/universe-changes:
+    get:
+      tags:
+      - Universe
+      summary: The review list of one universe run
+      description: "Defaults to the latest succeeded `universe-refresh` run. Paginated,\
+        \ ordered by kind then name. A never-admitted company has a null `companyId`:\
+        \ it is not in the Companies list."
+      operationId: listUniverseChanges
+      parameters:
+      - name: jobRunId
+        in: query
+        description: A universe-refresh run; default the latest succeeded one
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/UniverseChangeKind"
+      - name: page
+        in: query
+        description: Zero-based page index
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: Page size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: One page of changes
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UniverseChangePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "500":
@@ -803,6 +866,17 @@ components:
       - NOT_A_10K_FILER
       - NO_RECENT_ANNUAL_REPORT
       - EXCLUDED_TYPE
+      - BELOW_LIQUIDITY_THRESHOLD
+    UniverseChangeKind:
+      type: string
+      enum:
+      - ADMITTED
+      - NOT_ADMITTED
+      - KEPT_BELOW_SIZE
+      - KEPT_BELOW_LIQUIDITY
+      - DROPPED
+      - REACTIVATED
+      - PRIMARY_CHANGED
     CoverageIssue:
       type: string
       enum:
@@ -866,6 +940,135 @@ components:
       - firstSeenAt
       - id
       - lastSeenAt
+    UniverseChange:
+      type: object
+      additionalProperties: false
+      properties:
+        cik:
+          type: integer
+          format: int32
+          description: SEC Central Index Key
+          example: 1652044
+        companyId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: Null for a never-admitted company
+        name:
+          type: string
+        kind:
+          type: string
+          $ref: "#/components/schemas/UniverseChangeKind"
+          enum:
+          - ADMITTED
+          - NOT_ADMITTED
+          - KEPT_BELOW_SIZE
+          - KEPT_BELOW_LIQUIDITY
+          - DROPPED
+          - REACTIVATED
+          - PRIMARY_CHANGED
+        rule:
+          type:
+          - string
+          - "null"
+          enum:
+          - SIZE_MARKET_CAP
+          - SIZE_PUBLIC_FLOAT
+          - LIQUIDITY
+          - PRIMARY_MOST_TRADED
+          oneOf:
+          - type: string
+            enum:
+            - SIZE_MARKET_CAP
+            - SIZE_PUBLIC_FLOAT
+            - LIQUIDITY
+            - PRIMARY_MOST_TRADED
+          - {}
+        measuredValue:
+          description: "What the rule measured, USD"
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        threshold:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        belowSince:
+          type:
+          - string
+          - "null"
+          format: date
+          description: For the KEPT_* and DROPPED kinds
+      required:
+      - cik
+      - kind
+      - name
+    UniverseChangePage:
+      type: object
+      additionalProperties: false
+      properties:
+        jobRunId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: The universe run listed; null before the first succeeded run
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UniverseChange"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+      required:
+      - items
+      - jobRunId
+      - page
+    Money:
+      type: object
+      additionalProperties: false
+      properties:
+        amount:
+          type: string
+          description: Exact decimal
+          example: "2628553000000.00"
+          pattern: ^-?\d+(\.\d+)?$
+        currency:
+          type: string
+          example: USD
+          pattern: "^[A-Z]{3}$"
+      required:
+      - amount
+      - currency
+    PageMetadata:
+      type: object
+      additionalProperties: false
+      properties:
+        number:
+          type: integer
+          format: int32
+          example: 0
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          example: 20
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+          example: 1
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int32
+          example: 1
+          minimum: 0
+      required:
+      - number
+      - size
+      - totalElements
+      - totalPages
     MetricDefinition:
       type: object
       additionalProperties: false
@@ -938,35 +1141,6 @@ components:
       required:
       - items
       - page
-    PageMetadata:
-      type: object
-      additionalProperties: false
-      properties:
-        number:
-          type: integer
-          format: int32
-          example: 0
-          minimum: 0
-        size:
-          type: integer
-          format: int32
-          example: 20
-          minimum: 1
-        totalElements:
-          type: integer
-          format: int64
-          example: 1
-          minimum: 0
-        totalPages:
-          type: integer
-          format: int32
-          example: 1
-          minimum: 0
-      required:
-      - number
-      - size
-      - totalElements
-      - totalPages
     PricePoint:
       type: object
       additionalProperties: false
@@ -1472,6 +1646,23 @@ components:
           oneOf:
           - $ref: "#/components/schemas/MarketSnapshot"
           - type: "null"
+        sizeMeasure:
+          type: string
+          description: What the size rule measured on the latest universe run (003)
+          enum:
+          - MARKET_CAP
+          - PUBLIC_FLOAT
+        liquidityBuffer:
+          type: boolean
+          description: "Active, below the liquidity threshold, kept by the 3-month\
+            \ rule (003)"
+        belowSince:
+          type:
+          - string
+          - "null"
+          format: date
+          description: First run below the size or liquidity threshold (003); null
+            when neither
       required:
       - cik
       - cyclical
@@ -1494,22 +1685,6 @@ components:
       required:
       - items
       - page
-    Money:
-      type: object
-      additionalProperties: false
-      properties:
-        amount:
-          type: string
-          description: Exact decimal
-          example: "2628553000000.00"
-          pattern: ^-?\d+(\.\d+)?$
-        currency:
-          type: string
-          example: USD
-          pattern: "^[A-Z]{3}$"
-      required:
-      - amount
-      - currency
     MarketSnapshot:
       type: object
       additionalProperties: false
@@ -1709,6 +1884,23 @@ components:
           oneOf:
           - $ref: "#/components/schemas/MarketSnapshot"
           - type: "null"
+        sizeMeasure:
+          type: string
+          description: What the size rule measured on the latest universe run (003)
+          enum:
+          - MARKET_CAP
+          - PUBLIC_FLOAT
+        liquidityBuffer:
+          type: boolean
+          description: "Active, below the liquidity threshold, kept by the 3-month\
+            \ rule (003)"
+        belowSince:
+          type:
+          - string
+          - "null"
+          format: date
+          description: First run below the size or liquidity threshold (003); null
+            when neither
         listingDetails:
           type: array
           items:
@@ -1814,6 +2006,58 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FormerTicker"
+        securityType:
+          type: string
+          enum:
+          - COMMON_STOCK
+        shareClass:
+          type:
+          - string
+          - "null"
+          example: Class C
+        latestClose:
+          description: "Latest stored close, as traded"
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        latestCloseDate:
+          type:
+          - string
+          - "null"
+          format: date
+        adtv:
+          description: "Typical daily traded value: median close x volume over 63\
+            \ trading days, USD"
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        adtvAsOf:
+          type:
+          - string
+          - "null"
+          format: date
+        adtvRulesVersion:
+          type:
+          - string
+          - "null"
+          example: market-rules@1.0.0
+        primaryReason:
+          type: string
+          enum:
+          - SEC_FIRST_LISTED
+          - MOST_TRADED
+          - ONLY_LISTING
+        historyStatus:
+          type: string
+          enum:
+          - LOADING
+          - LOADED
+          - NOT_IN_PRICE_PROVIDER
+        primaryHistory:
+          type: array
+          description: "Primary-class switches this listing took part in, oldest first"
+          items:
+            $ref: "#/components/schemas/PrimaryChange"
       required:
       - currency
       - formerTickers
@@ -1821,6 +2065,29 @@ components:
       - listedFrom
       - primary
       - security
+    PrimaryChange:
+      type: object
+      additionalProperties: false
+      properties:
+        changedOn:
+          type: string
+          format: date
+        previousSecurity:
+          $ref: "#/components/schemas/Security"
+        newSecurity:
+          $ref: "#/components/schemas/Security"
+        previousAdtv:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+        newAdtv:
+          oneOf:
+          - $ref: "#/components/schemas/Money"
+          - type: "null"
+      required:
+      - changedOn
+      - newSecurity
+      - previousSecurity
     CompanyMarketMeasures:
       type: object
       additionalProperties: false

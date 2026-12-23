@@ -432,6 +432,17 @@ schemas:
     - NOT_A_10K_FILER
     - NO_RECENT_ANNUAL_REPORT
     - EXCLUDED_TYPE
+    - BELOW_LIQUIDITY_THRESHOLD
+  UniverseChangeKind:
+    type: string
+    enum:
+    - ADMITTED
+    - NOT_ADMITTED
+    - KEPT_BELOW_SIZE
+    - KEPT_BELOW_LIQUIDITY
+    - DROPPED
+    - REACTIVATED
+    - PRIMARY_CHANGED
   CoverageIssue:
     type: string
     enum: [SHORT_HISTORY, GAPS, STALE, SIZE_UNKNOWN]
