@@ -20,6 +20,9 @@ fun FactValue.toResponse(): FactValueResponse =
         derivedFrom = derivedFrom,
         changeKind = changeKind,
         filing = filing.toResponse(),
+        adjustedValue = adjustedValue?.toPlainString(),
+        splitsApplied = splitsApplied.map { SplitEventResponse(it.effectiveDate, it.ratio.toString()) },
+        shareClassBasis = shareClassBasis,
     )
 
 fun FactGap.toResponse(): FactGapResponse =

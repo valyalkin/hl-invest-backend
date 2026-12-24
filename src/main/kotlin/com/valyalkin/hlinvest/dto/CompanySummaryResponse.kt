@@ -4,6 +4,7 @@ import com.valyalkin.hlinvest.model.CompanyStatus
 import com.valyalkin.hlinvest.model.ExchangeMic
 import com.valyalkin.hlinvest.model.InactiveReason
 import com.valyalkin.hlinvest.model.ScorecardModel
+import com.valyalkin.hlinvest.model.SizeMeasure
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate
 import java.util.UUID
@@ -69,6 +70,21 @@ data class CompanySummaryResponse(
     val inactiveReason: InactiveReason?,
     @field:Schema(types = ["string", "null"], format = "date")
     val inactiveSince: LocalDate?,
+    @field:Schema(
+        oneOf = [MarketSnapshotResponse::class, Void::class],
+        description = "Latest market measures (003); null before prices are loaded",
+    )
+    val market: MarketSnapshotResponse?,
+    @field:Schema(description = "What the size rule measured on the latest universe run (003)")
+    val sizeMeasure: SizeMeasure,
+    @field:Schema(description = "Active, below the liquidity threshold, kept by the 3-month rule (003)")
+    val liquidityBuffer: Boolean,
+    @field:Schema(
+        types = ["string", "null"],
+        format = "date",
+        description = "First run below the size or liquidity threshold (003); null when neither",
+    )
+    val belowSince: LocalDate?,
 )
 
 @Schema(name = "CompanySummaryPage", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)

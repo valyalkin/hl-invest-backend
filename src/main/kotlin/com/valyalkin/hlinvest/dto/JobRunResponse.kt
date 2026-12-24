@@ -1,6 +1,7 @@
 package com.valyalkin.hlinvest.dto
 
 import com.valyalkin.hlinvest.model.JobRunStatus
+import com.valyalkin.hlinvest.model.RunOutcomeDetail
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.util.UUID
@@ -54,6 +55,22 @@ data class JobRunResponse(
         types = ["string", "null"],
     )
     val ruleSetVersion: String?,
+    @field:Schema(
+        description =
+            "Why a `SUCCEEDED` run stopped early or warned: the call budget ran out (`BUDGET_REACHED`, the " +
+                "next run continues), no provider key (`NO_PROVIDER_KEY`), or a daily run spent more than half " +
+                "the budget (`OVER_HALF_BUDGET`). Null otherwise",
+        allowableValues = ["BUDGET_REACHED", "NO_PROVIDER_KEY", "OVER_HALF_BUDGET"],
+        types = ["string", "null"],
+    )
+    val outcomeDetail: RunOutcomeDetail? = null,
+    @field:Schema(
+        description = "Calls charged by a paid data provider; null for jobs that make none",
+        minimum = "0",
+        example = "700",
+        types = ["integer", "null"],
+    )
+    val providerCalls: Int? = null,
 )
 
 @Schema(name = "JobStatus", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)

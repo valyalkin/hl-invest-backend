@@ -38,8 +38,9 @@ abstract class AbstractIntegrationTest {
     @BeforeEach
     fun resetState() {
         // Never `jobs` or `fact_definitions`: reference data seeded by migrations. `companies`
-        // cascades to listings, ticker history, filings, facts, gaps and coverage.
-        jdbcTemplate.execute("TRUNCATE users, job_runs, companies CASCADE")
+        // cascades to listings, ticker history, filings, facts, gaps and coverage, and (003) to
+        // every price, measure and universe-change table; trading_days and fx_rates stand alone.
+        jdbcTemplate.execute("TRUNCATE users, job_runs, companies, trading_days, fx_rates CASCADE")
         wireMock.resetAll()
         wireMock.stubFor(get(JwtTestTokens.JWKS_PATH).willReturn(okJson(JwtTestTokens.jwksJson)))
     }

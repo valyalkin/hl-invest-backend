@@ -174,6 +174,32 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    fun `an unknown listing is a 404 with the listing-not-found reason`() {
+        val id = java.util.UUID.fromString("7c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+        val problem = handler.handleBusiness(ListingNotFoundException(id), request)
+
+        assertThat(problem.status).isEqualTo(404)
+        assertThat(problem.type.toString()).isEqualTo("urn:problem:hl-invest:not-found")
+        assertThat(problem.detail).isEqualTo("Listing $id was not found")
+        assertThat(problem.properties?.get("details"))
+            .isEqualTo(mapOf("reason" to "listing-not-found", "resource" to "listing", "listingId" to id))
+    }
+
+    @Test
+    fun `an unsupported base currency is a 422 naming baseCurrency with its reason`() {
+        val problem = handler.handleBusiness(UnsupportedBaseCurrencyException(listOf("USD", "CAD")), request)
+
+        assertThat(problem.status).isEqualTo(422)
+        assertThat(problem.type.toString()).isEqualTo("urn:problem:hl-invest:unprocessable-entity")
+        assertThat(problem.detail).isEqualTo("1 field is invalid: baseCurrency")
+        assertThat(problem.errors()).containsExactly(
+            FieldViolation("#/baseCurrency", "baseCurrency", "Supported", "must be one of USD, CAD"),
+        )
+        assertThat(problem.properties?.get("details"))
+            .isEqualTo(mapOf("reason" to "unsupported-base-currency", "supported" to "USD,CAD"))
+    }
+
+    @Test
     fun `a conflict exception is a 409 carrying its reason`() {
         val problem =
             handler.handleBusiness(

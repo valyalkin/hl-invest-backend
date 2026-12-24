@@ -45,6 +45,16 @@ data class FactValueResponse(
     @field:Schema(description = "ORIGINAL for the first value of a period; RESTATEMENT or SPLIT for a later one")
     val changeKind: ChangeKind,
     val filing: FilingRefResponse,
+    @field:Schema(
+        types = ["string", "null"],
+        description = "Share facts only: the value on the share basis of asOf; null when no split applies",
+        pattern = "^-?\\d+(\\.\\d+)?$",
+    )
+    val adjustedValue: String?,
+    @field:Schema(description = "Splits of the basis class with filed date < effective <= asOf, oldest first")
+    val splitsApplied: List<SplitEventResponse>,
+    @field:Schema(types = ["string", "null"], example = "Class A equivalents")
+    val shareClassBasis: String?,
 )
 
 @Schema(name = "FactGap", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)

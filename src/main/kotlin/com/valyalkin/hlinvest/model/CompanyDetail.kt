@@ -10,6 +10,29 @@ data class FormerTicker(
     val validTo: LocalDate,
 )
 
+/** Why a listing is the company's primary one (003 R-213). */
+enum class PrimaryReason { SEC_FIRST_LISTED, MOST_TRADED, ONLY_LISTING }
+
+/** Whether a listing's price history is in (003 FR-027). */
+enum class HistoryStatus { LOADING, LOADED, NOT_IN_PRICE_PROVIDER }
+
+/** A switch of the primary class, with the traded values that decided it (003 R-213). */
+data class PrimaryChange(
+    val changedOn: LocalDate,
+    val previous: Listing,
+    val new: Listing,
+    val previousAdtv: Money?,
+    val newAdtv: Money?,
+)
+
+/** A listing's latest stored close and typical daily traded value (worker-computed, 003). */
+data class ListingLatest(
+    val close: Money,
+    val tradeDate: LocalDate,
+    val adtv: Money?,
+    val rulesVersion: String,
+)
+
 /** A listing with its history, for the company page (data-model.md `listings`). */
 data class ListingDetail(
     val id: UUID,
@@ -19,6 +42,12 @@ data class ListingDetail(
     val listedFrom: LocalDate,
     val delistedOn: LocalDate?,
     val formerTickers: List<FormerTicker>,
+    val shareClass: String? = null,
+    val primaryReason: PrimaryReason = PrimaryReason.SEC_FIRST_LISTED,
+    val historyStatus: HistoryStatus = HistoryStatus.LOADING,
+    val latest: ListingLatest? = null,
+    /** Switches this listing took part in, oldest first. */
+    val primaryHistory: List<PrimaryChange> = emptyList(),
 )
 
 /** A company row with the columns only its own page shows. */

@@ -2,6 +2,7 @@ package com.valyalkin.hlinvest.controller
 
 import com.valyalkin.hlinvest.support.AbstractIntegrationTest
 import com.valyalkin.hlinvest.support.FundamentalsFixtures
+import com.valyalkin.hlinvest.support.MarketFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -13,6 +14,7 @@ import java.util.UUID
 /** 002 US1, contracts/openapi.yaml `GET /api/v1/companies` (FR-001..FR-006, FR-028). */
 class CompanyControllerIT : AbstractIntegrationTest() {
     private val fixtures by lazy { FundamentalsFixtures(jdbcTemplate) }
+    private val market by lazy { MarketFixtures(jdbcTemplate) }
 
     @BeforeEach
     fun seed() {
@@ -168,6 +170,63 @@ class CompanyControllerIT : AbstractIntegrationTest() {
             .isEmpty()
             .jsonPath("$.items[0].publicFloatSource")
             .isEmpty()
+    }
+
+    @Test
+    fun `size measure, kept below the size or liquidity threshold, and since when (003)`() {
+        val small = market.company(1000001, "Smallcap Corp")
+        jdbcTemplate.update("UPDATE companies SET size_below_since = '2026-05-04' WHERE id = ?", small)
+        val quiet = market.company(1000002, "Quietly Traded Inc")
+        jdbcTemplate.update(
+            "UPDATE companies SET liquidity_below_since = '2026-11-02', size_below_since = '2026-10-05' WHERE id = ?",
+            quiet,
+        )
+        getJson(alice, "/api/v1/companies?q=smallcap")
+            .expectBody()
+            .jsonPath("$.items[0].sizeMeasure")
+            .isEqualTo("MARKET_CAP")
+            .jsonPath("$.items[0].sizeBuffer")
+            .isEqualTo(true)
+            .jsonPath("$.items[0].liquidityBuffer")
+            .isEqualTo(false)
+            .jsonPath("$.items[0].belowSince")
+            .isEqualTo("2026-05-04")
+        getJson(alice, "/api/v1/companies?q=quietly")
+            .expectBody()
+            .jsonPath("$.items[0].liquidityBuffer")
+            .isEqualTo(true)
+            .jsonPath("$.items[0].belowSince")
+            .isEqualTo("2026-10-05")
+        // A market-cap company above the retain threshold is not kept, whatever its old float.
+        getJson(alice, "/api/v1/companies?q=apple")
+            .expectBody()
+            .jsonPath("$.items[0].sizeMeasure")
+            .isEqualTo("PUBLIC_FLOAT")
+            .jsonPath("$.items[0].liquidityBuffer")
+            .isEqualTo(false)
+            .jsonPath("$.items[0].belowSince")
+            .isEmpty()
+    }
+
+    @Test
+    fun `an inactive company dropped for low trading carries BELOW_LIQUIDITY_THRESHOLD (003)`() {
+        val dropped = market.company(1000003, "Thinly Traded Co")
+        jdbcTemplate.update(
+            "UPDATE companies SET status = 'INACTIVE', inactive_reason = 'BELOW_LIQUIDITY_THRESHOLD', " +
+                "inactive_since = '2026-12-14', liquidity_below_since = '2026-09-07' WHERE id = ?",
+            dropped,
+        )
+        getJson(alice, "/api/v1/companies?status=INACTIVE&q=thinly")
+            .expectBody()
+            .jsonPath("$.items[0].inactiveReason")
+            .isEqualTo("BELOW_LIQUIDITY_THRESHOLD")
+            .jsonPath("$.items[0].inactiveSince")
+            .isEqualTo("2026-12-14")
+            .jsonPath("$.items[0].liquidityBuffer")
+            .isEqualTo(false)
+            .jsonPath("$.items[0].belowSince")
+            .isEmpty()
+        assertThat(names("/api/v1/companies?q=thinly")).isEmpty()
     }
 
     @Test

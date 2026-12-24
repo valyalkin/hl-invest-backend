@@ -6,6 +6,7 @@ import com.valyalkin.hlinvest.model.Listing
 import com.valyalkin.hlinvest.model.ListingDetail
 import com.valyalkin.hlinvest.model.Money
 import com.valyalkin.hlinvest.model.Page
+import com.valyalkin.hlinvest.model.PrimaryChange
 
 /** Amounts leave as exact decimal strings, never JSON numbers (Constitution money rule). */
 fun Money.toResponse(): MoneyResponse = MoneyResponse(amount.toPlainString(), currency)
@@ -30,6 +31,10 @@ fun CompanySummary.toResponse(): CompanySummaryResponse =
         status = company.status,
         inactiveReason = company.inactiveReason,
         inactiveSince = company.inactiveSince,
+        market = market?.toResponse(),
+        sizeMeasure = company.sizeMeasure,
+        liquidityBuffer = liquidityBuffer,
+        belowSince = belowSince,
     )
 
 fun Page<CompanySummary>.toCompanyPage(): CompanySummaryPageResponse =
@@ -44,6 +49,25 @@ fun ListingDetail.toResponse(): ListingResponse =
         listedFrom = listedFrom,
         delistedOn = delistedOn,
         formerTickers = formerTickers.map { FormerTickerResponse(it.ticker, it.validFrom, it.validTo) },
+        securityType = SECURITY_TYPE,
+        shareClass = shareClass,
+        latestClose = latest?.close?.toResponse(),
+        latestCloseDate = latest?.tradeDate,
+        adtv = latest?.adtv?.toResponse(),
+        adtvAsOf = latest?.adtv?.let { latest.tradeDate },
+        adtvRulesVersion = latest?.adtv?.let { latest.rulesVersion },
+        primaryReason = primaryReason,
+        historyStatus = historyStatus,
+        primaryHistory = primaryHistory.map { it.toResponse() },
+    )
+
+fun PrimaryChange.toResponse(): PrimaryChangeResponse =
+    PrimaryChangeResponse(
+        changedOn = changedOn,
+        previousSecurity = previous.toResponse(),
+        newSecurity = new.toResponse(),
+        previousAdtv = previousAdtv?.toResponse(),
+        newAdtv = newAdtv?.toResponse(),
     )
 
 /** `0927` (SEC) to `09-27`. */
@@ -69,6 +93,10 @@ fun CompanyDetail.toResponse(): CompanyDetailResponse {
         status = list.status,
         inactiveReason = list.inactiveReason,
         inactiveSince = list.inactiveSince,
+        market = list.market,
+        sizeMeasure = list.sizeMeasure,
+        liquidityBuffer = list.liquidityBuffer,
+        belowSince = list.belowSince,
         listingDetails = listingDetails.map { it.toResponse() },
         formerNames = formerNames,
         country = country,
@@ -84,3 +112,6 @@ fun CompanyDetail.toResponse(): CompanyDetailResponse {
 }
 
 private const val MMDD = 4
+
+/** Only common stock becomes a listing (003 R-205). */
+private const val SECURITY_TYPE = "COMMON_STOCK"

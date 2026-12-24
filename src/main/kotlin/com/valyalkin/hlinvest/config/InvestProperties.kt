@@ -18,7 +18,18 @@ import java.math.BigDecimal
 data class InvestProperties(
     @field:Valid val auth: Auth,
     @field:Valid val universe: Universe = Universe(),
+    @field:Valid val market: Market = Market(),
 ) {
+    /** Mirrors of the worker's market-rules.yaml values the read side needs (003). */
+    data class Market(
+        /** `stale_trading_days`: a price is stale after this many trading days without a valid bar. */
+        @field:Positive val staleTradingDays: Int = 3,
+        /** `drawdown_window_days`: the 52-week window, `[asOf - 364, asOf]` (research R-209). */
+        @field:Positive val highWindowDays: Long = 364,
+        /** `fx_stale_days`: an ECB rate older than this many days is not used for conversion (R-215). */
+        @field:Positive val fxStaleDays: Int = 5,
+    )
+
     data class Universe(
         /**
          * The worker's admission threshold (`size_threshold_usd` in universe-rules.yaml). An active

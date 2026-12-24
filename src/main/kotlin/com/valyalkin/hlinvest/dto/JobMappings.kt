@@ -15,6 +15,8 @@ fun JobRun.toResponse(): JobRunResponse =
         failureReason = failureReason,
         workerVersion = workerVersion,
         ruleSetVersion = ruleSetVersion,
+        outcomeDetail = outcomeDetail,
+        providerCalls = providerCalls,
     )
 
 fun JobStatus.toResponse(): JobStatusResponse =

@@ -11,8 +11,10 @@ import com.valyalkin.hlinvest.model.CompanySort
 import com.valyalkin.hlinvest.model.CompanyStatus
 import com.valyalkin.hlinvest.model.ExchangeMic
 import com.valyalkin.hlinvest.model.ScorecardModel
+import com.valyalkin.hlinvest.model.VerifiedIdentity
 import com.valyalkin.hlinvest.service.CompanyService
 import com.valyalkin.hlinvest.service.FactService
+import com.valyalkin.hlinvest.service.UserService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.headers.Header
@@ -45,6 +47,7 @@ import java.util.UUID
 class CompanyController(
     private val companies: CompanyService,
     private val facts: FactService,
+    private val users: UserService,
 ) {
     @GetMapping
     @Operation(
@@ -89,12 +92,16 @@ class CompanyController(
             schema =
                 Schema(
                     type = "string",
-                    allowableValues = ["name,asc", "name,desc", "publicFloat,desc", "publicFloat,asc"],
+                    allowableValues = [
+                        "name,asc", "name,desc", "publicFloat,desc", "publicFloat,asc", "drawdown,asc",
+                        "drawdown,desc", "marketCap,desc", "marketCap,asc", "enterpriseValue,desc",
+                        "enterpriseValue,asc",
+                    ],
                     defaultValue = "name,asc",
                 ),
         )
         @RequestParam(defaultValue = "name,asc")
-        @Pattern(regexp = SORT_PATTERN, message = "must be one of name,asc name,desc publicFloat,desc publicFloat,asc")
+        @Pattern(regexp = SORT_PATTERN, message = SORT_MESSAGE)
         sort: String,
         @Parameter(description = "Zero-based page index")
         @RequestParam(defaultValue = "0")
@@ -105,6 +112,7 @@ class CompanyController(
         @Min(1, message = "must be between 1 and 100")
         @Max(MAX_PAGE, message = "must be between 1 and 100")
         size: Int,
+        @Parameter(hidden = true) identity: VerifiedIdentity,
     ): CompanySummaryPageResponse =
         companies
             .list(
@@ -112,6 +120,7 @@ class CompanyController(
                 CompanySort.of(sort),
                 page,
                 size,
+                users.baseCurrency(identity),
             ).toCompanyPage()
 
     @GetMapping("/{companyId}")
@@ -134,7 +143,8 @@ class CompanyController(
     @ApiResponse(responseCode = "503", ref = "#/components/responses/ServiceUnavailable")
     fun getCompany(
         @PathVariable companyId: UUID,
-    ): CompanyDetailResponse = companies.detail(companyId).toResponse()
+        @Parameter(hidden = true) identity: VerifiedIdentity,
+    ): CompanyDetailResponse = companies.detail(companyId, users.baseCurrency(identity)).toResponse()
 
     @GetMapping("/{companyId}/facts")
     @Operation(
@@ -174,7 +184,12 @@ class CompanyController(
         const val BASE_PATH: String = "/api/v1/companies"
         private const val MAX_PAGE = 100L
         private const val MAX_QUERY = 64
-        private const val SORT_PATTERN = "name,asc|name,desc|publicFloat,desc|publicFloat,asc"
+        private const val SORT_PATTERN =
+            "name,asc|name,desc|publicFloat,desc|publicFloat,asc|drawdown,asc|drawdown,desc|marketCap,desc|" +
+                "marketCap,asc|enterpriseValue,desc|enterpriseValue,asc"
+        private const val SORT_MESSAGE =
+            "must be one of name,asc name,desc publicFloat,desc publicFloat,asc drawdown,asc drawdown,desc " +
+                "marketCap,desc marketCap,asc enterpriseValue,desc enterpriseValue,asc"
 
         private const val GET_FACTS =
             "Every fact value is the latest one filed on or before `asOf` (default: today), so `asOf` " +
@@ -184,7 +199,9 @@ class CompanyController(
                 "newest first. Fact keys refer to `/api/v1/metrics`."
 
         private const val LIST_COMPANIES =
-            "Paginated. Defaults to active companies sorted by name. `q` matches, case-insensitively, " +
-                "part of the company name, a current ticker or a former ticker."
+            "Paginated. Defaults to active companies sorted by name, never by drawdown (003 FR-020). `q` " +
+                "matches, case-insensitively, part of the company name, a current ticker or a former ticker. " +
+                "Every item carries `market` (null before prices are loaded); items without the sorted value " +
+                "come last."
     }
 }

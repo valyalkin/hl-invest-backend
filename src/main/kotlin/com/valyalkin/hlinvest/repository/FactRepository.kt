@@ -40,6 +40,45 @@ class FactRepository(
             .query { rs, _ -> rs.toValue(cik) }
             .list()
 
+    /** Fact keys counted in shares (`fact_definitions.unit_kind = 'SHARES'`): the ones splits change. */
+    fun shareFactKeys(): Set<String> =
+        jdbc
+            .sql("SELECT key FROM fact_definitions WHERE unit_kind = 'SHARES'")
+            .query { rs, _ -> rs.getString(1) }
+            .list()
+            .toSet()
+
+    /**
+     * The listing whose splits apply to the company's share facts (003 R-212): the listed class
+     * named by `companies.share_class_basis` (by its latest cover-page symbol), else the primary
+     * listing. Null when the basis class is not listed, so no split applies.
+     */
+    fun basisListing(companyId: UUID): UUID? {
+        val basis =
+            jdbc
+                .sql("SELECT share_class_basis FROM companies WHERE id = :company")
+                .param("company", companyId)
+                .query { rs, _ -> rs.getString(1) }
+                .optional()
+                .orElse(null)
+        val sql =
+            if (basis == null) {
+                "SELECT id FROM listings WHERE company_id = :company AND is_primary " +
+                    "ORDER BY delisted_on IS NULL DESC, listed_from DESC LIMIT 1"
+            } else {
+                "SELECT l.id FROM listings l WHERE l.company_id = :company AND l.ticker = (" +
+                    "SELECT s.trading_symbol FROM class_share_counts s WHERE s.company_id = :company " +
+                    "AND s.class_member = :basis AND s.trading_symbol IS NOT NULL " +
+                    "ORDER BY s.filed_on DESC LIMIT 1) ORDER BY l.delisted_on IS NULL DESC LIMIT 1"
+            }
+        var statement = jdbc.sql(sql).param("company", companyId)
+        if (basis != null) statement = statement.param("basis", basis)
+        return statement
+            .query { rs, _ -> rs.getObject(1, UUID::class.java) }
+            .optional()
+            .orElse(null)
+    }
+
     fun gaps(
         companyId: UUID,
         cik: Int,
@@ -91,5 +130,6 @@ class FactRepository(
                     getObject("filed_on", LocalDate::class.java),
                     cik,
                 ),
+            shareClassBasis = getString("share_class_basis"),
         )
 }

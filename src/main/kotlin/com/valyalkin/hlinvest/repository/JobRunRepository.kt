@@ -3,6 +3,7 @@ package com.valyalkin.hlinvest.repository
 import com.valyalkin.hlinvest.model.JobRun
 import com.valyalkin.hlinvest.model.JobRunStatus
 import com.valyalkin.hlinvest.model.RunCounts
+import com.valyalkin.hlinvest.model.RunOutcomeDetail
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -82,5 +83,7 @@ class JobRunRepository(
             failureReason = getString("failure_reason"),
             workerVersion = getString("worker_version"),
             ruleSetVersion = getString("rule_set_version"),
+            outcomeDetail = getString("outcome_detail")?.let { RunOutcomeDetail.valueOf(it) },
+            providerCalls = (getObject("provider_calls") as Number?)?.toInt(),
         )
 }

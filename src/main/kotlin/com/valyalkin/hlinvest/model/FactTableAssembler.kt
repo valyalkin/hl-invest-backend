@@ -10,6 +10,7 @@ import java.util.UUID
  * - A column is one (period kind, fiscal year); its dates come from the year's duration facts,
  *   else its balance-sheet date. Columns are newest first.
  * - A cell's current value is the latest-filed row; earlier rows are its history, oldest first.
+ *   Where a per-class value exists (Visa, Berkshire), the estimates it replaces are left out.
  * - Gaps are shown only in the current view. In an as-of view a fact without a value in a shown
  *   column is `UNKNOWN_AS_OF`: the past view cannot know what was missing then.
  */
@@ -48,7 +49,10 @@ object FactTableAssembler {
         currentView: Boolean,
     ): FactCell? {
         if (!values.isNullOrEmpty()) {
-            val ordered = values.sortedWith(compareBy({ it.filing.filedOn }, { it.filing.accessionNumber }))
+            // 003 R-211: per-class values replace the estimate (marked F) made from the same filings.
+            val perClass = values.any { it.shareClassBasis != null }
+            val shown = if (perClass) values.filterNot { it.fallback && it.shareClassBasis == null } else values
+            val ordered = shown.sortedWith(compareBy({ it.filing.filedOn }, { it.filing.accessionNumber }))
             return FactCell(index, CellStatus.VALUE, ordered.last(), ordered.dropLast(1), null)
         }
         return when {

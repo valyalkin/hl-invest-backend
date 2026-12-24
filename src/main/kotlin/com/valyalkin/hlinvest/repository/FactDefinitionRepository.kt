@@ -18,7 +18,7 @@ class FactDefinitionRepository(
         jdbc
             .sql(
                 "SELECT * FROM fact_definitions ORDER BY array_position(ARRAY['INCOME_STATEMENT', " +
-                    "'BALANCE_SHEET', 'CASH_FLOW', 'SHARES', 'FINANCIALS', 'REIT']::varchar[], " +
+                    "'BALANCE_SHEET', 'CASH_FLOW', 'SHARES', 'FINANCIALS', 'REIT', 'MARKET']::varchar[], " +
                     "statement_group), sort_order, key LIMIT :limit OFFSET :offset",
             ).param("limit", limit)
             .param("offset", offset)

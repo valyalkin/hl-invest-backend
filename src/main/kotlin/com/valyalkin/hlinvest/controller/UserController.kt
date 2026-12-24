@@ -2,6 +2,7 @@ package com.valyalkin.hlinvest.controller
 
 import com.valyalkin.hlinvest.config.OpenApiConfig
 import com.valyalkin.hlinvest.dto.UserProfileResponse
+import com.valyalkin.hlinvest.dto.UserSettingsPatch
 import com.valyalkin.hlinvest.dto.toResponse
 import com.valyalkin.hlinvest.model.VerifiedIdentity
 import com.valyalkin.hlinvest.service.UserService
@@ -13,9 +14,12 @@ import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.net.URI
@@ -82,6 +86,37 @@ class UserController(
             ResponseEntity.ok(body)
         }
     }
+
+    @PatchMapping("/me", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(
+        operationId = "updateMyProfile",
+        summary = "Change the caller's settings (base currency)",
+        description =
+            "Partial update of the caller's own record, identified only by the token's `sub`. " +
+                "`baseCurrency` USD or CAD; amounts in the company header and the list are then also " +
+                "shown converted (003 FR-019).",
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "The updated profile",
+        headers = [Header(name = "X-Request-Id", ref = OpenApiConfig.REQUEST_ID_HEADER_REF)],
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = Schema(implementation = UserProfileResponse::class),
+            ),
+        ],
+    )
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthenticated")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/UserNotFound")
+    @ApiResponse(responseCode = "422", ref = "#/components/responses/UnsupportedBaseCurrency")
+    @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalError")
+    @ApiResponse(responseCode = "503", ref = "#/components/responses/ServiceUnavailable")
+    fun updateMyProfile(
+        @Parameter(hidden = true) identity: VerifiedIdentity,
+        @Valid @RequestBody patch: UserSettingsPatch,
+    ): UserProfileResponse = users.updateBaseCurrency(identity, patch.baseCurrency.orEmpty()).toResponse()
 
     companion object {
         const val BASE_PATH: String = "/api/v1/users"

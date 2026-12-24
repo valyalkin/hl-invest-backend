@@ -117,8 +117,12 @@ class OpenApiExportIT : AbstractIntegrationTest() {
                     "lastSuccessfulRun",
                 )
             }.jsonPath("$.components.schemas.JobRun.required.length()")
-            .isEqualTo(8)
-            .jsonPath("$.components.schemas.RunCounts.required.length()")
+            // 003 added outcomeDetail and providerCalls: always present, null when not applicable.
+            .isEqualTo(10)
+            .jsonPath("$.components.schemas.JobRun.properties.outcomeDetail.enum")
+            .value<List<String?>> {
+                assertThat(it).contains("BUDGET_REACHED", "NO_PROVIDER_KEY", "OVER_HALF_BUDGET")
+            }.jsonPath("$.components.schemas.RunCounts.required.length()")
             .isEqualTo(3)
             .jsonPath("$.components.schemas.PageMetadata.required.length()")
             .isEqualTo(4)
@@ -163,7 +167,19 @@ class OpenApiExportIT : AbstractIntegrationTest() {
             .isEqualTo(64)
             .jsonPath("$list.parameters[?(@.name == 'sort')].schema.enum[*]")
             .value<List<String>> {
-                assertThat(it).containsExactly("name,asc", "name,desc", "publicFloat,desc", "publicFloat,asc")
+                // 002's four values first and unchanged; 003 adds the market sorts (additive).
+                assertThat(it).containsExactly(
+                    "name,asc",
+                    "name,desc",
+                    "publicFloat,desc",
+                    "publicFloat,asc",
+                    "drawdown,asc",
+                    "drawdown,desc",
+                    "marketCap,desc",
+                    "marketCap,asc",
+                    "enterpriseValue,desc",
+                    "enterpriseValue,asc",
+                )
             }.jsonPath("$.components.schemas.CompanySummary.required")
             .value<List<String>> {
                 assertThat(it).containsExactlyInAnyOrder(
@@ -180,8 +196,9 @@ class OpenApiExportIT : AbstractIntegrationTest() {
             .isEqualTo("string")
             .jsonPath("$.components.schemas.ScorecardModel.enum")
             .value<List<String>> { assertThat(it).containsExactly("GENERAL", "BANK", "INSURANCE", "REIT") }
+            // 002's five reasons plus 003's BELOW_LIQUIDITY_THRESHOLD (additive).
             .jsonPath("$.components.schemas.InactiveReason.enum.length()")
-            .isEqualTo(5)
+            .isEqualTo(6)
             .jsonPath("$.components.examples.CompanyPageApple.value.items[0].cik")
             .isEqualTo(320193)
     }
@@ -196,9 +213,15 @@ class OpenApiExportIT : AbstractIntegrationTest() {
                 "get /api/v1/companies/{companyId}" to ("getCompany" to listOf(200, 400, 401, 404, 500, 503)),
                 "get /api/v1/companies/{companyId}/facts" to
                     ("getCompanyFacts" to listOf(200, 400, 401, 404, 422, 500, 503)),
+                "get /api/v1/companies/{companyId}/market-measures" to
+                    ("getCompanyMarketMeasures" to listOf(200, 400, 401, 404, 422, 500, 503)),
+                "get /api/v1/listings/{listingId}/prices" to
+                    ("getListingPrices" to listOf(200, 400, 401, 404, 422, 500, 503)),
+                "get /api/v1/universe-changes" to ("listUniverseChanges" to listOf(200, 400, 401, 500, 503)),
                 "get /api/v1/metrics" to ("listMetrics" to listOf(200, 400, 401, 500, 503)),
                 "get /api/v1/coverage" to ("getCoverage" to listOf(200, 401, 500, 503)),
                 "get /api/v1/coverage/companies" to ("listCoverageCompanies" to listOf(200, 400, 401, 500, 503)),
+                "get /api/v1/coverage/listings" to ("listCoverageListings" to listOf(200, 400, 401, 500, 503)),
                 "get /healthz" to ("liveness" to listOf(200)),
                 "get /readyz" to ("readiness" to listOf(200, 503)),
             )

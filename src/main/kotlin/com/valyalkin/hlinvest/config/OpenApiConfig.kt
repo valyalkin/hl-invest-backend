@@ -23,7 +23,7 @@ class OpenApiConfig {
             .info(
                 Info()
                     .title("HL Invest API")
-                    .version("1.0.0")
+                    .version("1.2.0")
                     .description(DESCRIPTION),
             )
             // Relative, so the exported contract does not change with the test's random port.
@@ -37,6 +37,14 @@ class OpenApiConfig {
                     Tag()
                         .name(TAG_COMPANIES)
                         .description("The US company universe (shared data, read-only to users)"),
+                    Tag()
+                        .name(TAG_MARKET)
+                        .description("Prices, drawdown, market cap and enterprise value (shared data, read-only)"),
+                    Tag()
+                        .name(TAG_UNIVERSE)
+                        .description(
+                            "What each universe run admitted, kept, dropped or refused (shared data, read-only)",
+                        ),
                     Tag()
                         .name(TAG_METRICS)
                         .description("Plain-language definitions of every financial fact (the Metrics guide)"),
@@ -102,6 +110,20 @@ class OpenApiConfig {
                 "FactGapCount",
                 "CoverageCompany",
                 "CoverageCompanyPage",
+                "PriceCoverage",
+                "FxCoverage",
+                "CoverageListing",
+                "CoverageListingPage",
+                "MarketSnapshot",
+                "EnterpriseValue",
+                "ListingMeasures",
+                "CompanyMarketMeasures",
+                "SplitEvent",
+                "PricePoint",
+                "PriceSeries",
+                "PrimaryChange",
+                "UniverseChange",
+                "UniverseChangePage",
             )
 
         /** Optional in 002's contracts/openapi.yaml (added later, or nullable there). */
@@ -118,6 +140,10 @@ class OpenApiConfig {
                         "yearsAvailable",
                         "inactiveReason",
                         "inactiveSince",
+                        "market",
+                        "sizeMeasure",
+                        "liquidityBuffer",
+                        "belowSince",
                     ),
                 "CompanyDetail" to
                     setOf(
@@ -134,14 +160,39 @@ class OpenApiConfig {
                         "factRulesVersion",
                         "factsLoadedAt",
                         "secFilingsUrl",
+                        "market",
+                        "sizeMeasure",
+                        "liquidityBuffer",
+                        "belowSince",
                     ),
-                "Listing" to setOf("delistedOn"),
-                "FactValue" to setOf("currency", "derivedFrom"),
+                // 003 added every field after formerTickers: optional, so 002 clients keep working.
+                "Listing" to
+                    setOf(
+                        "delistedOn",
+                        "securityType",
+                        "shareClass",
+                        "latestClose",
+                        "latestCloseDate",
+                        "adtv",
+                        "adtvAsOf",
+                        "adtvRulesVersion",
+                        "primaryReason",
+                        "historyStatus",
+                        "primaryHistory",
+                    ),
+                "PrimaryChange" to setOf("previousAdtv", "newAdtv"),
+                "UniverseChange" to setOf("companyId", "rule", "measuredValue", "threshold", "belowSince"),
+                "MarketSnapshot" to setOf("closeConverted", "marketCapConverted", "adtvConverted"),
+                "ListingMeasures" to setOf("closeConverted", "adtvConverted"),
+                "CompanyMarketMeasures" to setOf("marketCapConverted"),
+                "EnterpriseValue" to setOf("converted"),
+                "FactValue" to setOf("currency", "derivedFrom", "adjustedValue", "splitsApplied", "shareClassBasis"),
                 "FactGap" to setOf("checkName", "rawValue", "rawUnit", "filing"),
                 "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
                 "FactRow" to setOf("primaryConcept"),
                 "FactPeriod" to setOf("periodStart"),
-                "CoverageSummary" to setOf("shortHistoryCompanies", "computedAt"),
+                // 003 US5 added the price and FX blocks.
+                "CoverageSummary" to setOf("shortHistoryCompanies", "computedAt", "prices", "fx"),
                 "CoverageCompany" to setOf("scorecardModel", "lastFiscalYearEnd", "lastAnnualFiledOn"),
             )
 
@@ -150,6 +201,8 @@ class OpenApiConfig {
         const val TAG_OPERATIONS = "Operations"
         const val TAG_JOBS = "Jobs"
         const val TAG_COMPANIES = "Companies"
+        const val TAG_MARKET = "Market"
+        const val TAG_UNIVERSE = "Universe"
         const val TAG_METRICS = "Metrics"
         const val TAG_COVERAGE = "Coverage"
         const val PROBLEM_SCHEMA = "Problem"

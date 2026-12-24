@@ -10,7 +10,9 @@ data class MetricResponse(
     val key: String,
     val name: String,
     @field:Schema(
-        allowableValues = ["INCOME_STATEMENT", "BALANCE_SHEET", "CASH_FLOW", "SHARES", "FINANCIALS", "REIT"],
+        allowableValues = [
+            "INCOME_STATEMENT", "BALANCE_SHEET", "CASH_FLOW", "SHARES", "FINANCIALS", "REIT", "MARKET",
+        ],
     )
     val statementGroup: String,
     val sortOrder: Int,
@@ -19,7 +21,7 @@ data class MetricResponse(
     val feeds: String,
     @field:ArraySchema(schema = Schema(ref = "#/components/schemas/ScorecardModel"))
     val scorecards: List<ScorecardModel>,
-    @field:Schema(allowableValues = ["MONEY", "SHARES", "PER_SHARE"])
+    @field:Schema(allowableValues = ["MONEY", "SHARES", "PER_SHARE", "PRICE", "RATIO"])
     val unitKind: String,
     val optional: Boolean,
 )
