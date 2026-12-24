@@ -39,6 +39,9 @@ data class CoverageSummary(
     val sizeUnknownCompanies: Int,
     val gapsByFact: List<FactGapCount>,
     val computedAt: Instant?,
+    /** 003 US5: price coverage and ECB rate freshness; set by the service. */
+    val prices: PriceCoverageSummary? = null,
+    val fx: FxCoverage? = null,
 )
 
 /** One row of a coverage drill-down list. */

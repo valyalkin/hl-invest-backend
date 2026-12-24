@@ -110,6 +110,10 @@ class OpenApiConfig {
                 "FactGapCount",
                 "CoverageCompany",
                 "CoverageCompanyPage",
+                "PriceCoverage",
+                "FxCoverage",
+                "CoverageListing",
+                "CoverageListingPage",
                 "MarketSnapshot",
                 "EnterpriseValue",
                 "ListingMeasures",
@@ -187,7 +191,8 @@ class OpenApiConfig {
                 "FactCell" to setOf("current", "restated", "splitAdjusted", "history", "gap"),
                 "FactRow" to setOf("primaryConcept"),
                 "FactPeriod" to setOf("periodStart"),
-                "CoverageSummary" to setOf("shortHistoryCompanies", "computedAt"),
+                // 003 US5 added the price and FX blocks.
+                "CoverageSummary" to setOf("shortHistoryCompanies", "computedAt", "prices", "fx"),
                 "CoverageCompany" to setOf("scorecardModel", "lastFiscalYearEnd", "lastAnnualFiledOn"),
             )
 

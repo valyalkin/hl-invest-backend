@@ -485,6 +485,65 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/v1/coverage/listings:
+    get:
+      tags:
+      - Coverage
+      summary: Live listings with a given price-data issue
+      operationId: listCoverageListings
+      parameters:
+      - name: issue
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - STALE
+          - GAPS
+          - FAILED_BARS
+          - CORRECTIONS
+          - SPLIT_MISMATCH
+          - HISTORY_LOADING
+          - NOT_IN_PRICE_PROVIDER
+          - SYMBOL_PENDING
+      - name: page
+        in: query
+        description: Zero-based page index
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: Page size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: "One page, ordered by company name, then ticker"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+              style: simple
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverageListingPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/coverage/companies:
     get:
       tags:
@@ -1525,6 +1584,12 @@ components:
           - string
           - "null"
           format: date-time
+        prices:
+          $ref: "#/components/schemas/PriceCoverage"
+          description: "003: price coverage over the live listings of active companies"
+        fx:
+          $ref: "#/components/schemas/FxCoverage"
+          description: "003: how current the ECB rates are"
       required:
       - activeCompanies
       - companiesWithTenYears
@@ -1553,6 +1618,148 @@ components:
       - failedCheck
       - noMappedLine
       - notReported
+    FxCoverage:
+      type: object
+      additionalProperties: false
+      properties:
+        latestRateDate:
+          type:
+          - string
+          - "null"
+          format: date
+        stale:
+          type: boolean
+          description: "No ECB rate in the last 5 days: base-currency amounts show\
+            \ as unavailable"
+      required:
+      - latestRateDate
+      - stale
+    PriceCoverage:
+      type: object
+      additionalProperties: false
+      properties:
+        listings:
+          type: integer
+          format: int32
+        withPrices:
+          type: integer
+          format: int32
+          description: "History loaded, with at least one bar"
+        tenYearsOrSinceListing:
+          type: integer
+          format: int32
+          description: "At least 10 years of bars, or every bar since the class first\
+            \ traded"
+        stale:
+          type: integer
+          format: int32
+          description: Last valid bar more than 3 trading days behind the latest trading
+            day
+        withGaps:
+          type: integer
+          format: int32
+        failedBars:
+          type: integer
+          format: int32
+        corrections30d:
+          type: integer
+          format: int32
+        splitMismatches:
+          type: integer
+          format: int32
+        historyLoading:
+          type: integer
+          format: int32
+        latestTradingDay:
+          type:
+          - string
+          - "null"
+          format: date
+      required:
+      - corrections30d
+      - failedBars
+      - historyLoading
+      - latestTradingDay
+      - listings
+      - splitMismatches
+      - stale
+      - tenYearsOrSinceListing
+      - withGaps
+      - withPrices
+    CoverageListing:
+      type: object
+      additionalProperties: false
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+          example: Example Holdings Corp
+        security:
+          $ref: "#/components/schemas/Security"
+        historyStatus:
+          type: string
+          enum:
+          - LOADING
+          - LOADED
+          - NOT_IN_PRICE_PROVIDER
+        firstBarDate:
+          type:
+          - string
+          - "null"
+          format: date
+        lastValidBarDate:
+          type:
+          - string
+          - "null"
+          format: date
+        years:
+          type:
+          - string
+          - "null"
+          description: "Years of bars, 1 decimal"
+          example: "19.9"
+        gapDays:
+          type: integer
+          format: int32
+        failedBars:
+          type: integer
+          format: int32
+        corrections30d:
+          type: integer
+          format: int32
+        splitMismatch:
+          type: boolean
+      required:
+      - companyId
+      - companyName
+      - corrections30d
+      - failedBars
+      - firstBarDate
+      - gapDays
+      - historyStatus
+      - lastValidBarDate
+      - listingId
+      - security
+      - splitMismatch
+      - years
+    CoverageListingPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoverageListing"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
+      required:
+      - items
+      - page
     CoverageCompany:
       type: object
       additionalProperties: false

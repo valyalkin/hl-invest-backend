@@ -2,10 +2,13 @@ package com.valyalkin.hlinvest.controller
 
 import com.valyalkin.hlinvest.config.OpenApiConfig
 import com.valyalkin.hlinvest.dto.CoverageCompanyPageResponse
+import com.valyalkin.hlinvest.dto.CoverageListingPageResponse
 import com.valyalkin.hlinvest.dto.CoverageSummaryResponse
+import com.valyalkin.hlinvest.dto.toCoverageListingPage
 import com.valyalkin.hlinvest.dto.toCoveragePage
 import com.valyalkin.hlinvest.dto.toResponse
 import com.valyalkin.hlinvest.model.CoverageIssue
+import com.valyalkin.hlinvest.model.PriceIssue
 import com.valyalkin.hlinvest.service.CoverageService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -23,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-/** How complete and current the loaded fundamentals are (002 US3). Read-only shared data. */
+/** How complete and current the loaded fundamentals (002 US3) and prices (003 US5) are. Read-only shared data. */
 @RestController
 @RequestMapping(CoverageController.BASE_PATH, produces = [MediaType.APPLICATION_JSON_VALUE])
 @Tag(name = OpenApiConfig.TAG_COVERAGE)
@@ -84,6 +87,38 @@ class CoverageController(
         @Max(MAX_PAGE, message = "must be between 1 and 100")
         size: Int,
     ): CoverageCompanyPageResponse = coverage.companies(issue, page, size).toCoveragePage()
+
+    @GetMapping("/listings")
+    @Operation(operationId = "listCoverageListings", summary = "Live listings with a given price-data issue")
+    @ApiResponse(
+        responseCode = "200",
+        description = "One page, ordered by company name, then ticker",
+        headers = [Header(name = "X-Request-Id", ref = OpenApiConfig.REQUEST_ID_HEADER_REF)],
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = Schema(implementation = CoverageListingPageResponse::class),
+            ),
+        ],
+    )
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthenticated")
+    @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalError")
+    @ApiResponse(responseCode = "503", ref = "#/components/responses/ServiceUnavailable")
+    fun listCoverageListings(
+        @Parameter(required = true)
+        @RequestParam
+        issue: PriceIssue,
+        @Parameter(description = "Zero-based page index")
+        @RequestParam(defaultValue = "0")
+        @Min(0, message = "must be 0 or more")
+        page: Int,
+        @Parameter(description = "Page size")
+        @RequestParam(defaultValue = "50")
+        @Min(1, message = "must be between 1 and 100")
+        @Max(MAX_PAGE, message = "must be between 1 and 100")
+        size: Int,
+    ): CoverageListingPageResponse = coverage.listings(issue, page, size).toCoverageListingPage()
 
     companion object {
         const val BASE_PATH: String = "/api/v1/coverage"
