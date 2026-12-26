@@ -1973,6 +1973,10 @@ components:
           - type: "null"
         marketCapPartial:
           type: boolean
+        marketCapAssumed:
+          type: boolean
+          description: "Includes unlisted classes valued at the listed close, one\
+            \ for one"
         enterpriseValue:
           $ref: "#/components/schemas/EnterpriseValue"
         adtv:
@@ -2017,6 +2021,7 @@ components:
       - high52wDate
       - highWindow
       - marketCap
+      - marketCapAssumed
       - marketCapPartial
       - retrievedAt
       - rulesVersion
@@ -2452,6 +2457,11 @@ components:
           type: array
           items:
             type: string
+        assumedClasses:
+          type: array
+          description: Unlisted classes counted one for one at the primary close
+          items:
+            type: string
         sharesAsOf:
           type:
           - string
@@ -2478,6 +2488,7 @@ components:
           - type: "null"
       required:
       - asOf
+      - assumedClasses
       - companyId
       - enterpriseValue
       - listings
@@ -3259,6 +3270,7 @@ components:
           currency: USD
         marketCapPartial: false
         missingClasses: []
+        assumedClasses: []
         sharesAsOf: 2026-01-27
         enterpriseValue:
           status: VALUE

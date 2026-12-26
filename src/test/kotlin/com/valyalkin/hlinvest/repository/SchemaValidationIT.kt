@@ -16,13 +16,13 @@ import java.util.UUID
  */
 class SchemaValidationIT : AbstractIntegrationTest() {
     @Test
-    fun `V1 to V8 and the repeatable fact definitions applied cleanly`() {
+    fun `V1 to V9 and the repeatable fact definitions applied cleanly`() {
         val applied =
             jdbcTemplate.queryForList(
                 "SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank",
             )
 
-        assertThat(applied.map { it["version"] }).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", null)
+        assertThat(applied.map { it["version"] }).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", null)
         assertThat(applied.last()["script"]).isEqualTo("R__fact_definitions.sql")
         assertThat(applied).allSatisfy({ assertThat(it["success"]).isEqualTo(true) })
     }

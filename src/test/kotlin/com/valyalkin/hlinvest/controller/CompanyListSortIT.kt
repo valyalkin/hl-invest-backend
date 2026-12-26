@@ -23,7 +23,7 @@ class CompanyListSortIT : AbstractIntegrationTest() {
         rows.forEachIndexed { index, (row, ev) ->
             val company = market.company(100 + index, row.first)
             val listing = market.listing(company, row.first.uppercase().take(4))
-            market.latest(company, listing, day, "10.000000", row.second, row.third, ev)
+            market.latest(company, listing, day, "10.000000", row.second, row.third, ev, assumed = index == 1)
         }
         market.listing(market.company(200, "Charlie"), "CHAR")
     }
@@ -113,6 +113,20 @@ class CompanyListSortIT : AbstractIntegrationTest() {
             .doesNotExist()
             .jsonPath("$.items[2].market")
             .doesNotExist()
+    }
+
+    @Test
+    fun `a list row says when its market cap includes unlisted classes at the listed price`() {
+        seed()
+
+        getJson(alice, "/api/v1/companies?sort=name,asc")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.items[0].market.marketCapAssumed")
+            .isEqualTo(false)
+            .jsonPath("$.items[1].market.marketCapAssumed")
+            .isEqualTo(true)
     }
 
     @Test

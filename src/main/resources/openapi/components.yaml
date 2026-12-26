@@ -239,6 +239,7 @@ examples:
       marketCap: {amount: '3655210000000.00', currency: USD}
       marketCapPartial: false
       missingClasses: []
+      assumedClasses: []
       sharesAsOf: '2026-01-27'
       enterpriseValue:
         status: VALUE

@@ -106,6 +106,8 @@ data class CompanyMeasure(
     val currency: String,
     val partial: Boolean,
     val missingClasses: List<String>,
+    /** Unlisted common classes counted one for one at the primary close (R-210, 1.3.0). */
+    val assumedClasses: List<String> = emptyList(),
     val sharesAsOf: LocalDate?,
     val enterpriseValue: EnterpriseValue,
     val rulesVersion: String,
@@ -141,6 +143,8 @@ data class MarketLatest(
     val updatedAt: Instant,
     val rulesVersion: String?,
     val stale: Boolean,
+    /** The market cap includes unlisted classes counted one for one at the primary close. */
+    val marketCapAssumed: Boolean = false,
     /** close, marketCap, adtv and enterpriseValue in the caller's base currency (003 FR-019). */
     val converted: MarketConversions = MarketConversions.NONE,
 )
