@@ -231,6 +231,30 @@ class MarketControllerIT : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `a market cap with an unlisted class at the listed price names it`() {
+        val company = market.company(1048286, "Hershey Co")
+        val hsy = market.listing(company, "HSY", exchange = "XNYS")
+        market.listingMeasure(hsy, dec21, "174.740000", "200.000000", LocalDate.parse("2026-09-01"), "-0.126300")
+        market.companyMeasure(
+            company,
+            dec21,
+            hsy,
+            "36500000000.00",
+            Ev.notMeaningful("INSURANCE"),
+            assumedClasses = listOf("us-gaap:CommonClassBMember"),
+        )
+
+        getJson(alice, "/api/v1/companies/$company/market-measures")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.marketCapPartial")
+            .isEqualTo(false)
+            .jsonPath("$.assumedClasses")
+            .isEqualTo(listOf("us-gaap:CommonClassBMember"))
+    }
+
+    @Test
     fun `a partial market cap names its missing classes`() {
         val company = market.company(1067983, "Berkshire Hathaway Inc")
         val brk = market.listing(company, "BRK-B", exchange = "XNYS")

@@ -95,6 +95,8 @@ data class MarketSnapshotResponse(
     @field:Schema(oneOf = [MoneyResponse::class, Void::class])
     val marketCap: MoneyResponse?,
     val marketCapPartial: Boolean,
+    @field:Schema(description = "Includes unlisted classes valued at the listed close, one for one")
+    val marketCapAssumed: Boolean,
     val enterpriseValue: EnterpriseValueResponse,
     @field:Schema(
         oneOf = [MoneyResponse::class, Void::class],
@@ -155,6 +157,8 @@ data class CompanyMarketMeasuresResponse(
     val marketCap: MoneyResponse?,
     val marketCapPartial: Boolean,
     val missingClasses: List<String>,
+    @field:Schema(description = "Unlisted classes counted one for one at the primary close")
+    val assumedClasses: List<String>,
     @field:Schema(types = ["string", "null"], format = "date")
     val sharesAsOf: LocalDate?,
     @field:Schema(oneOf = [EnterpriseValueResponse::class, Void::class])

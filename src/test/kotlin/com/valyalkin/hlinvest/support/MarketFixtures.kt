@@ -257,13 +257,14 @@ class MarketFixtures(
         missingClasses: List<String> = emptyList(),
         sharesAsOf: LocalDate? = LocalDate.parse("2024-10-18"),
         accessions: List<String> = emptyList(),
+        assumedClasses: List<String> = emptyList(),
     ) {
         jdbc.update(
             "INSERT INTO company_market_measures (company_id, trade_date, market_cap, market_cap_currency, " +
                 "market_cap_partial, missing_classes, shares_as_of, shares_accessions, enterprise_value, ev_status, " +
                 "ev_reason, total_debt, cash, debt_fiscal_year, cash_fiscal_year, primary_listing_id, computed_at, " +
-                "rules_version) VALUES (?, ?, ?::numeric, 'USD', ?, ?::text[], ?, ?::text[], ?::numeric, ?, ?, " +
-                "?::numeric, ?::numeric, ?, ?, ?, now(), ?)",
+                "rules_version, assumed_classes) VALUES (?, ?, ?::numeric, 'USD', ?, ?::text[], ?, ?::text[], " +
+                "?::numeric, ?, ?, ?::numeric, ?::numeric, ?, ?, ?, now(), ?, ?::text[])",
             company,
             Date.valueOf(date),
             marketCap,
@@ -280,6 +281,7 @@ class MarketFixtures(
             ev.fiscalYear,
             primaryListing,
             RULES_VERSION,
+            pgArray(assumedClasses),
         )
     }
 
@@ -297,13 +299,14 @@ class MarketFixtures(
         high52w: String = close,
         high52wDate: LocalDate = date,
         partial: Boolean = false,
+        assumed: Boolean = false,
     ) {
         jdbc.update(
             "INSERT INTO company_market_latest (company_id, trade_date, primary_listing_id, close, currency, " +
                 "drawdown, high_52w, high_52w_date, high_window_kind, market_cap, market_cap_partial, " +
                 "enterprise_value, " +
-                "ev_status, ev_reason, adtv_usd, updated_at) VALUES (?, ?, ?, ?::numeric, 'USD', ?::numeric, " +
-                "?::numeric, ?, 'FULL', ?::numeric, ?, ?::numeric, ?, ?, ?::numeric, now())",
+                "ev_status, ev_reason, adtv_usd, updated_at, market_cap_assumed) VALUES (?, ?, ?, ?::numeric, " +
+                "'USD', ?::numeric, ?::numeric, ?, 'FULL', ?::numeric, ?, ?::numeric, ?, ?, ?::numeric, now(), ?)",
             company,
             Date.valueOf(date),
             primaryListing,
@@ -317,6 +320,7 @@ class MarketFixtures(
             ev.status,
             ev.reason,
             adtvUsd,
+            assumed,
         )
     }
 

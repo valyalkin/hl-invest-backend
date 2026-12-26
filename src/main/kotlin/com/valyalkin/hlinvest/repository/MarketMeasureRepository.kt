@@ -43,6 +43,7 @@ class MarketMeasureRepository(
                     currency = rs.getString("market_cap_currency"),
                     partial = rs.getBoolean("market_cap_partial"),
                     missingClasses = (rs.getArray("missing_classes").array as Array<*>).map(Any?::toString),
+                    assumedClasses = (rs.getArray("assumed_classes").array as Array<*>).map(Any?::toString),
                     sharesAsOf = rs.getObject("shares_as_of", LocalDate::class.java),
                     enterpriseValue =
                         rs.enterpriseValue().copy(
@@ -119,6 +120,7 @@ class MarketMeasureRepository(
                             highWindow = HighWindow.valueOf(rs.getString("high_window_kind")),
                             marketCap = rs.getBigDecimal("market_cap"),
                             marketCapPartial = rs.getBoolean("market_cap_partial"),
+                            marketCapAssumed = rs.getBoolean("market_cap_assumed"),
                             enterpriseValue = rs.enterpriseValue(),
                             adtvUsd = rs.getBigDecimal("adtv_usd"),
                             updatedAt = rs.getObject("updated_at", OffsetDateTime::class.java).toInstant(),
