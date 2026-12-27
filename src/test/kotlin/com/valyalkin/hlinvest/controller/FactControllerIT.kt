@@ -134,6 +134,24 @@ class FactControllerIT : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `an excluded version is never a value, so the filing before it stands`() {
+        jdbcTemplate.update(
+            "INSERT INTO fact_exclusions (fact_id, reason, detail, rules_version, decided_at) " +
+                "SELECT id, 'SCALE', 'x 1,000 the other years', 'fact-rules@1.5.0', now() " +
+                "FROM financial_facts WHERE company_id = ? AND fact_key = 'revenue' AND accession_number = ?",
+            fixtures.apple,
+            AAPL_FY2023_AMENDED,
+        )
+
+        val revenue = facts().cell("revenue", 2023)
+
+        assertThat(revenue.map("current")["value"]).isEqualTo("383285000000")
+        assertThat(revenue.map("current").map("filing")["accessionNumber"]).isEqualTo(AAPL_FY2023)
+        assertThat(revenue["restated"]).isEqualTo(false)
+        assertThat(revenue.list("history")).isEmpty()
+    }
+
+    @Test
     fun `before the restating filing the original value is shown, without gaps`() {
         val past = facts("?asOf=2024-01-31")
 
