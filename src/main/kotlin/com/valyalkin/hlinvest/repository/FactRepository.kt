@@ -23,7 +23,8 @@ class FactRepository(
 ) {
     /**
      * Every row filed on or before [asOf]: the latest per period is its value then, the earlier
-     * ones its history. Uses `ix_financial_facts_as_of`.
+     * ones its history. Uses `ix_financial_facts_as_of`. A version in `fact_exclusions` (wrong
+     * in scale, 003 T117) is left out entirely.
      */
     fun valuesAsOf(
         companyId: UUID,
@@ -34,6 +35,7 @@ class FactRepository(
             .sql(
                 "SELECT f.*, g.form FROM financial_facts f JOIN filings g USING (accession_number) " +
                     "WHERE f.company_id = :company AND f.filed_on <= :asOf " +
+                    "AND NOT EXISTS (SELECT 1 FROM fact_exclusions x WHERE x.fact_id = f.id) " +
                     "ORDER BY f.fact_key, f.period_end, f.filed_on, f.accession_number",
             ).param("company", companyId)
             .param("asOf", asOf)
