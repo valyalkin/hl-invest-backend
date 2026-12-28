@@ -72,6 +72,8 @@ data class EnterpriseValueResponse(
     val debtFiscalYear: Int?,
     @field:Schema(types = ["integer", "null"])
     val cashFiscalYear: Int?,
+    @field:Schema(description = "Debt counted as zero: the company was reviewed as carrying no debt")
+    val debtReviewedNone: Boolean,
     @field:Schema(example = EV_NOTE)
     val note: String = EV_NOTE,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)

@@ -96,6 +96,8 @@ data class EnterpriseValue(
     val cash: BigDecimal? = null,
     val debtFiscalYear: Int? = null,
     val cashFiscalYear: Int? = null,
+    /** Debt counted as zero for a company reviewed as debt-free (market-rules 1.6.0). */
+    val debtReviewedNone: Boolean = false,
 )
 
 /** A company's stored market cap and EV on one trading day. */

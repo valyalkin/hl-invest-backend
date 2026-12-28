@@ -46,6 +46,7 @@ fun EnterpriseValue.toResponse(
         cash = cash?.money(currency),
         debtFiscalYear = debtFiscalYear,
         cashFiscalYear = cashFiscalYear,
+        debtReviewedNone = debtReviewedNone,
         converted = converted?.toResponse(),
     )
 

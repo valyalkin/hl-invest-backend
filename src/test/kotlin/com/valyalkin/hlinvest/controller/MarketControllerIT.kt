@@ -83,6 +83,8 @@ class MarketControllerIT : AbstractIntegrationTest() {
             .isEqualTo(2025)
             .jsonPath("$.enterpriseValue.note")
             .isEqualTo("Excludes operating leases, preferred equity and minority interests")
+            .jsonPath("$.enterpriseValue.debtReviewedNone")
+            .isEqualTo(false)
             .jsonPath("$.stale")
             .isEqualTo(false)
             .jsonPath("$.rulesVersion")
@@ -163,6 +165,24 @@ class MarketControllerIT : AbstractIntegrationTest() {
             .doesNotExist()
             .jsonPath("$.listings[0].closeConverted")
             .doesNotExist()
+    }
+
+    @Test
+    fun `debt counted as zero for a reviewed debt-free company is marked`() {
+        val (company, _, _) = alphabet()
+        jdbcTemplate.update(
+            "UPDATE company_market_measures SET total_debt = 0, debt_reviewed_none = true WHERE company_id = ?",
+            company,
+        )
+
+        getJson(alice, "/api/v1/companies/$company/market-measures")
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .jsonPath("$.enterpriseValue.debtReviewedNone")
+            .isEqualTo(true)
+            .jsonPath("$.enterpriseValue.totalDebt.amount")
+            .isEqualTo("0.00")
     }
 
     @Test
