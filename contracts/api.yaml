@@ -2070,6 +2070,10 @@ components:
           - integer
           - "null"
           format: int32
+        debtReviewedNone:
+          type: boolean
+          description: "Debt counted as zero: the company was reviewed as carrying\
+            \ no debt"
         note:
           type: string
           example: "Excludes operating leases, preferred equity and minority interests"
@@ -2081,6 +2085,7 @@ components:
       - cash
       - cashFiscalYear
       - debtFiscalYear
+      - debtReviewedNone
       - note
       - reason
       - status

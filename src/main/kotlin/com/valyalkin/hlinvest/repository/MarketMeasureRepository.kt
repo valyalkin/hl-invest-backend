@@ -150,5 +150,6 @@ class MarketMeasureRepository(
             status = EvStatus.valueOf(getString("ev_status")),
             value = getBigDecimal("enterprise_value"),
             reason = getString("ev_reason")?.let(EvReason::valueOf),
+            debtReviewedNone = getBoolean("debt_reviewed_none"),
         )
 }

@@ -775,13 +775,13 @@ class MarketSchemaIT : AbstractIntegrationTest() {
                         "company_id trade_date market_cap market_cap_currency market_cap_partial missing_classes " +
                             "shares_as_of shares_accessions enterprise_value ev_status ev_reason total_debt cash " +
                             "debt_fiscal_year cash_fiscal_year primary_listing_id computed_at rules_version " +
-                            "assumed_classes",
+                            "assumed_classes debt_reviewed_none",
                     ),
                 "company_market_latest" to
                     words(
                         "company_id trade_date primary_listing_id close currency drawdown high_52w high_52w_date " +
                             "high_window_kind market_cap market_cap_partial enterprise_value ev_status ev_reason " +
-                            "adtv_usd updated_at market_cap_assumed",
+                            "adtv_usd updated_at market_cap_assumed debt_reviewed_none",
                     ),
                 "price_coverage" to
                     words(
